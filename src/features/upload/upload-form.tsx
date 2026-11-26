@@ -1,13 +1,26 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ImagePlus, LoaderCircle, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isSignedIn, subscribeToAuthSession } from "@/lib/auth-session";
+import {
+  lightingAstronomyCategories,
+  type LightingAstronomyCategory,
+} from "@/lib/mock-viewpoints";
 import { saveSubmittedViewpoint } from "@/lib/viewpoint-store";
+import { suggestLightingAstronomyCategories } from "@/features/map/lighting-astronomy-filter";
 import {
   getFriendlyUploadError,
   validatePhoto,
@@ -39,6 +52,27 @@ export function UploadForm() {
     type: "doc",
     content: [{ type: "paragraph" }],
   });
+  const descriptionText = useMemo(
+    () => richTextText(description),
+    [description],
+  );
+  const suggestedCategories = useMemo(
+    () => suggestLightingAstronomyCategories(descriptionText),
+    [descriptionText],
+  );
+  const [categoryOverrides, setCategoryOverrides] = useState<
+    Partial<Record<LightingAstronomyCategory, boolean>>
+  >({});
+  const selectedCategories = useMemo(
+    () =>
+      lightingAstronomyCategories
+        .filter(
+          ({ value }) =>
+            categoryOverrides[value] ?? suggestedCategories.includes(value),
+        )
+        .map(({ value }) => value),
+    [categoryOverrides, suggestedCategories],
+  );
 
   useEffect(() => {
     if (hydrated && !signedIn) {
@@ -92,10 +126,10 @@ export function UploadForm() {
     const data = new FormData(event.currentTarget);
     const title = String(data.get("title") ?? "").trim();
     const descriptionJson = sanitizeRichTextJson(description);
-    const descriptionText = richTextText(descriptionJson);
+    const submittedDescriptionText = richTextText(descriptionJson);
     const latitude = Number(data.get("latitude"));
     const longitude = Number(data.get("longitude"));
-    if (!title || !descriptionText) {
+    if (!title || !submittedDescriptionText) {
       setError("Add a title and description.");
       return;
     }
@@ -135,10 +169,11 @@ export function UploadForm() {
         area: "Uploaded viewpoint",
         latitude,
         longitude,
-        note: descriptionText,
+        note: submittedDescriptionText,
         description: descriptionJson,
         image: uploaded.publicUrl,
         photoName: photo.name,
+        lightingAstronomy: selectedCategories,
       });
       router.push(`/viewpoints/${id}`);
     } catch (submitError) {
@@ -179,6 +214,39 @@ export function UploadForm() {
             <span>Description</span>
             <RichTextEditor value={description} onChange={setDescription} />
           </label>
+
+          <fieldset className="lighting-astronomy-fields">
+            <legend>Lighting &amp; astronomy</legend>
+            <p>
+              Tags are suggested from your description. Review or change them
+              before publishing.
+            </p>
+            <div className="lighting-astronomy-options">
+              {lightingAstronomyCategories.map((category) => {
+                const checked =
+                  categoryOverrides[category.value] ??
+                  suggestedCategories.includes(category.value);
+                return (
+                  <label key={category.value}>
+                    <input
+                      checked={checked}
+                      onChange={() =>
+                        setCategoryOverrides((current) => ({
+                          ...current,
+                          [category.value]: !checked,
+                        }))
+                      }
+                      type="checkbox"
+                    />
+                    <span>{category.label}</span>
+                    {suggestedCategories.includes(category.value) && (
+                      <small>Suggested</small>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <div className="photo-field">
             <span>Photo</span>

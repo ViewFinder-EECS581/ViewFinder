@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import Link from "next/link";
 import {
@@ -16,11 +23,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
-  getAllViewpoints,
-  subscribeToViewpoints,
-} from "@/lib/viewpoint-store";
+  lightingAstronomyCategories,
+  mockViewpoints,
+  type LightingAstronomyCategory,
+  type Viewpoint,
+} from "@/lib/mock-viewpoints";
+import { getAllViewpoints, subscribeToViewpoints } from "@/lib/viewpoint-store";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import {
@@ -28,6 +37,7 @@ import {
   rememberOnboardingDismissal,
   subscribeToOnboarding,
 } from "@/features/map/onboarding";
+import { filterViewpointsByLightingAstronomy } from "@/features/map/lighting-astronomy-filter";
 
 const initialMapView = {
   longitude: mockViewpoints[0].longitude,
@@ -43,6 +53,9 @@ export function DiscoveryMap() {
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<
+    LightingAstronomyCategory[]
+  >([]);
   const [viewpoints, setViewpoints] = useState(getAllViewpoints);
   const onboardingDismissed = useSyncExternalStore(
     subscribeToOnboarding,
@@ -82,13 +95,32 @@ export function DiscoveryMap() {
     };
   }, [dismissOnboarding, onboardingOpen]);
 
+  const categoryFilteredViewpoints = useMemo(
+    () => filterViewpointsByLightingAstronomy(viewpoints, selectedCategories),
+    [selectedCategories, viewpoints],
+  );
   const visibleViewpoints = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return viewpoints;
-    return viewpoints.filter((viewpoint) =>
-      `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
+    return categoryFilteredViewpoints.filter(
+      (viewpoint) =>
+        !query ||
+        `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
-  }, [search, viewpoints]);
+  }, [categoryFilteredViewpoints, search]);
+  const activeSelection =
+    categoryFilteredViewpoints.find(
+      (viewpoint) => viewpoint.id === selected.id,
+    ) ??
+    categoryFilteredViewpoints[0] ??
+    selected;
+
+  function toggleCategory(category: LightingAstronomyCategory) {
+    setSelectedCategories((current) =>
+      current.includes(category)
+        ? current.filter((selectedCategory) => selectedCategory !== category)
+        : [...current, category],
+    );
+  }
 
   function selectViewpoint(viewpoint: Viewpoint) {
     setSelected(viewpoint);
@@ -173,8 +205,8 @@ export function DiscoveryMap() {
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
       >
-        {viewpoints.map((viewpoint, index) => {
-          const isSelected = selected.id === viewpoint.id;
+        {categoryFilteredViewpoints.map((viewpoint, index) => {
+          const isSelected = activeSelection.id === viewpoint.id;
           return (
             <Marker
               anchor="bottom"
@@ -265,18 +297,28 @@ export function DiscoveryMap() {
       {filtersOpen && (
         <div className="filter-popover">
           <div>
-            <strong>Find your kind of view</strong>
-            <p>These filters are a preview for now.</p>
+            <strong>Lighting &amp; astronomy</strong>
+            <p>Find places for the light or event you want to see.</p>
           </div>
           <div className="filter-options">
+            {lightingAstronomyCategories.map((category) => (
+              <button
+                aria-pressed={selectedCategories.includes(category.value)}
+                key={category.value}
+                onClick={() => toggleCategory(category.value)}
+                type="button"
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+          <div className="filter-coming-soon">
+            <span>More categories coming soon</span>
             <button disabled type="button">
               Water
             </button>
             <button disabled type="button">
               Forest
-            </button>
-            <button disabled type="button">
-              City lights
             </button>
           </div>
         </div>
@@ -297,17 +339,23 @@ export function DiscoveryMap() {
           {visibleViewpoints.length === 0 ? (
             <div className="empty-search" role="status" aria-live="polite">
               <Search size={18} />
-              <p>No places match that search.</p>
-              <button type="button" onClick={() => setSearch("")}>
-                Clear search
+              <p>No places match your search or filters.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setSelectedCategories([]);
+                }}
+              >
+                Clear search and filters
               </button>
             </div>
           ) : (
             visibleViewpoints.map((viewpoint, index) => (
               <button
-                aria-pressed={selected.id === viewpoint.id}
+                aria-pressed={activeSelection.id === viewpoint.id}
                 className={
-                  selected.id === viewpoint.id
+                  activeSelection.id === viewpoint.id
                     ? "place-row selected"
                     : "place-row"
                 }
@@ -342,46 +390,51 @@ export function DiscoveryMap() {
         </button>
       </aside>
 
-      <section
-        aria-label={`Selected viewpoint: ${selected.name}`}
-        className={listOpen ? "selected-card mobile-hidden" : "selected-card"}
-      >
-        <div
-          aria-hidden="true"
-          className="selected-image"
-          style={{ backgroundImage: `url("${selected.image}")` }}
+      {categoryFilteredViewpoints.length > 0 && (
+        <section
+          aria-label={`Selected viewpoint: ${activeSelection.name}`}
+          className={listOpen ? "selected-card mobile-hidden" : "selected-card"}
         >
-          <span className="image-tag">
-            <Compass size={13} />
-            Worth the detour
-          </span>
-        </div>
-        <div className="selected-content">
-          <div className="selected-copy">
-            <span className="eyebrow">{selected.area}</span>
-            <h2>{selected.name}</h2>
-            <p>{selected.note}</p>
+          <div
+            aria-hidden="true"
+            className="selected-image"
+            style={{ backgroundImage: `url("${activeSelection.image}")` }}
+          >
+            <span className="image-tag">
+              <Compass size={13} />
+              Worth the detour
+            </span>
           </div>
-          <Link
-            aria-label={`Open ${selected.name} detail`}
-            className="round-arrow"
-            href={`/viewpoints/${selected.id}`}
-            title="Open viewpoint detail"
-          >
-            <ArrowUpRight size={18} />
-          </Link>
-          <a
-            aria-label={`Get directions to ${selected.name}`}
-            className="round-arrow directions-arrow"
-            href={getDirectionsUrl(selected.latitude, selected.longitude)}
-            rel="noopener noreferrer"
-            target="_blank"
-            title="Get directions"
-          >
-            <Navigation aria-hidden="true" size={16} />
-          </a>
-        </div>
-      </section>
+          <div className="selected-content">
+            <div className="selected-copy">
+              <span className="eyebrow">{activeSelection.area}</span>
+              <h2>{activeSelection.name}</h2>
+              <p>{activeSelection.note}</p>
+            </div>
+            <Link
+              aria-label={`Open ${activeSelection.name} detail`}
+              className="round-arrow"
+              href={`/viewpoints/${activeSelection.id}`}
+              title="Open viewpoint detail"
+            >
+              <ArrowUpRight size={18} />
+            </Link>
+            <a
+              aria-label={`Get directions to ${activeSelection.name}`}
+              className="round-arrow directions-arrow"
+              href={getDirectionsUrl(
+                activeSelection.latitude,
+                activeSelection.longitude,
+              )}
+              rel="noopener noreferrer"
+              target="_blank"
+              title="Get directions"
+            >
+              <Navigation aria-hidden="true" size={16} />
+            </a>
+          </div>
+        </section>
+      )}
 
       <div className="map-tools">
         <button
