@@ -51,6 +51,9 @@ export function DiscoveryMap() {
   );
   const onboardingOpen = !onboardingDismissed;
   const onboardingCloseRef = useRef<HTMLButtonElement>(null);
+  const onboardingBackdropRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     return subscribeToViewpoints(() => setViewpoints(getAllViewpoints()));
@@ -71,6 +74,14 @@ export function DiscoveryMap() {
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    const search = searchRef.current;
+    const backdrop = onboardingBackdropRef.current;
+    const background = [...(backdrop?.parentElement?.children ?? [])].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== backdrop,
+    );
+    background.forEach((el) => {
+      el.inert = true;
+    });
     onboardingCloseRef.current?.focus();
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") dismissOnboarding();
@@ -78,7 +89,13 @@ export function DiscoveryMap() {
     window.addEventListener("keydown", handleEscape);
     return () => {
       window.removeEventListener("keydown", handleEscape);
-      previouslyFocused?.focus();
+      background.forEach((el) => {
+        el.inert = false;
+      });
+      (previouslyFocused && previouslyFocused !== document.body
+        ? previouslyFocused
+        : search
+      )?.focus();
     };
   }, [dismissOnboarding, onboardingOpen]);
 
@@ -90,6 +107,14 @@ export function DiscoveryMap() {
     );
   }, [search, viewpoints]);
 
+  function closeList() {
+    // On mobile the panel hides; move focus to the visible toggle.
+    if (listOpen && listToggleRef.current?.offsetParent) {
+      listToggleRef.current.focus();
+    }
+    setListOpen(false);
+  }
+
   function selectViewpoint(viewpoint: Viewpoint) {
     setSelected(viewpoint);
     mapRef.current?.flyTo({
@@ -99,13 +124,13 @@ export function DiscoveryMap() {
       bearing: -18,
       duration: 900,
     });
-    setListOpen(false);
+    closeList();
   }
 
   return (
     <main className="discovery-shell">
       {onboardingOpen && (
-        <div className="onboarding-backdrop">
+        <div className="onboarding-backdrop" ref={onboardingBackdropRef}>
           <section
             aria-labelledby="onboarding-title"
             aria-modal="true"
@@ -162,6 +187,63 @@ export function DiscoveryMap() {
           </section>
         </div>
       )}
+      <header className="map-topbar">
+        <Link
+          className="wordmark map-wordmark"
+          href="/"
+          aria-label="ViewFinder home"
+        >
+          <span className="brand-mark" aria-hidden="true">
+            <span />
+          </span>
+          <span>viewfinder</span>
+        </Link>
+        <div className="map-search">
+          <Search aria-hidden="true" size={17} />
+          <input
+            aria-label="Search places"
+            ref={searchRef}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Find somewhere…"
+            value={search}
+          />
+        </div>
+        <div className="topbar-actions">
+          <Link className="quiet-button" href="/upload">
+            <MapPin aria-hidden="true" size={16} />
+            <span>Upload</span>
+          </Link>
+          <button
+            aria-expanded={filtersOpen}
+            className={filtersOpen ? "quiet-button active" : "quiet-button"}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            type="button"
+          >
+            <SlidersHorizontal aria-hidden="true" size={16} />
+            <span>Filters</span>
+          </button>
+          <span className="topbar-divider" />
+          <Link
+            aria-label="Sign in or create an account"
+            className="profile-chip"
+            href="/"
+          >
+            <span className="profile-avatar">G</span>
+            <span>Sign in</span>
+          </Link>
+        </div>
+        <button
+          aria-label="Places list"
+          aria-expanded={listOpen}
+          className="mobile-list-toggle"
+          onClick={() => setListOpen(!listOpen)}
+          ref={listToggleRef}
+          type="button"
+        >
+          {listOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      </header>
+
       <BaseMap
         mapRef={mapRef}
         center={{
@@ -207,61 +289,6 @@ export function DiscoveryMap() {
         </div>
       </BaseMap>
 
-      <header className="map-topbar">
-        <Link
-          className="wordmark map-wordmark"
-          href="/"
-          aria-label="ViewFinder home"
-        >
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-          </span>
-          <span>viewfinder</span>
-        </Link>
-        <div className="map-search">
-          <Search aria-hidden="true" size={17} />
-          <input
-            aria-label="Search places"
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find somewhere…"
-            value={search}
-          />
-        </div>
-        <div className="topbar-actions">
-          <Link className="quiet-button" href="/upload">
-            <MapPin aria-hidden="true" size={16} />
-            <span>Upload</span>
-          </Link>
-          <button
-            aria-expanded={filtersOpen}
-            className={filtersOpen ? "quiet-button active" : "quiet-button"}
-            onClick={() => setFiltersOpen(!filtersOpen)}
-            type="button"
-          >
-            <SlidersHorizontal aria-hidden="true" size={16} />
-            <span>Filters</span>
-          </button>
-          <span className="topbar-divider" />
-          <Link
-            aria-label="Sign in or create an account"
-            className="profile-chip"
-            href="/"
-          >
-            <span className="profile-avatar">G</span>
-            <span>Sign in</span>
-          </Link>
-        </div>
-        <button
-          aria-label="Open places list"
-          aria-expanded={listOpen}
-          className="mobile-list-toggle"
-          onClick={() => setListOpen(!listOpen)}
-          type="button"
-        >
-          {listOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
-      </header>
-
       {filtersOpen && (
         <div className="filter-popover">
           <div>
@@ -294,8 +321,12 @@ export function DiscoveryMap() {
         </p>
 
         <div className="place-list" aria-label="Nearby viewpoints">
+          <p className="sr-only" role="status">
+            {visibleViewpoints.length}{" "}
+            {visibleViewpoints.length === 1 ? "place" : "places"} shown
+          </p>
           {visibleViewpoints.length === 0 ? (
-            <div className="empty-search" role="status" aria-live="polite">
+            <div className="empty-search">
               <Search size={18} />
               <p>No places match that search.</p>
               <button type="button" onClick={() => setSearch("")}>
@@ -334,7 +365,7 @@ export function DiscoveryMap() {
 
         <button
           className="panel-footer-button"
-          onClick={() => setListOpen(false)}
+          onClick={closeList}
           type="button"
         >
           <Sparkles aria-hidden="true" size={15} />

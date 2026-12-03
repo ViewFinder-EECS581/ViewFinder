@@ -62,7 +62,7 @@ export function BaseMap({
   return (
     <Map
       ref={mapRef}
-      aria-label={label}
+      locale={{ "Map.Title": label }}
       initialViewState={{ ...center, zoom, pitch, bearing }}
       mapStyle={mapStyle}
       maxPitch={65}
