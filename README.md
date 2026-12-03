@@ -16,7 +16,7 @@
 | **Map engine**          | MapLibre GL JS via react-map-gl | Import from `react-map-gl/maplibre`, which supports maplibre-gl 4 or later. Map components must be client components.                                                  |
 | **Map tiles and style** | OpenFreeMap                     | Free OpenStreetMap vector tiles with no API key and no signup. The Liberty style includes 3D buildings by default, while Bright does not. Keep the style URL in config |
 | **3D buildings**        | `fill-extrusion` layer          | Driven by the building height properties in the tile data                                                                                                              |
-| **Hosting**             | Vercel, eventually              | Not final (see below)                                                                                                                                                  |
+| **Hosting**             | Vercel                          | Hobby is a free option for eligible personal/non-commercial projects; check current limits and account eligibility before launch.                                        |
 
 ## Details to add to your docs
 
@@ -36,11 +36,10 @@
 
 ## Not settled yet
 
-- **Hosting.** Vercel's free plan restricts private org repos and team collaboration. Decide between a public repo, a single account owner, a paid plan, or another host.
 - **Satellite basemap** (req 35). OpenFreeMap is street maps only, so this needs a separate imagery source.
 - **Tile provider fallback.** OpenFreeMap is a free third-party service, so decide whether to configure a backup.
 - **Rich-text storage format.** HTML, Markdown, or editor JSON.
-- **Free-tier limits.** 500 MB database, 1 GB file storage, and projects pause after one week of inactivity. Plan a check before demos.
+- **Free-tier limits.** Check the current Supabase quotas and inactivity-pausing policy before demos.
 
 ## Run locally
 
@@ -53,6 +52,22 @@
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
 The `viewpoints` Storage bucket is public for photo viewing. Its insert policy limits authenticated uploads to each user’s own user-ID folder. The `viewpoints` table permits public reads and authenticated inserts for the signed-in owner. RLS remains the access-control boundary; do not expose a Supabase secret key in client code or commit `.env.local`.
+
+## Deploy to Vercel
+
+The app uses Next.js server features (including Proxy and route handlers), so deploy it as a Next.js project rather than a static export. Vercel detects the framework and uses the existing `npm run build` script. The upload form sends media directly from the browser to Supabase Storage, avoiding serverless request-size limits; the authenticated user's folder policy still controls writes.
+
+1. Import the Git repository into a Vercel project. The free Hobby plan may suit a personal, non-commercial student project; check Vercel's current plan terms, team/repository eligibility, and usage limits.
+2. Add these environment variables in the Vercel project for the Production environment (and Preview too, if you want preview deployments to use Supabase):
+   - `NEXT_PUBLIC_SUPABASE_URL` — the Supabase project URL.
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — the project's publishable key. Do not use a secret/service-role key here.
+   - `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET` — optional; defaults to `viewpoints`.
+   - `NEXT_PUBLIC_MAP_STYLE_URL` — optional; defaults to the OpenFreeMap Liberty style.
+3. In Supabase Authentication settings, set the production Site URL to the deployed origin and add `https://<your-domain>/auth/callback` to the allowed redirect URLs. Keep the local callback URL for development. Add preview callback URLs only if you intend to sign in on preview deployments.
+4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts.
+5. Redeploy after setting or changing environment variables, then verify sign-in, email confirmation, map loading, media upload, and public viewpoint browsing.
+
+The Next.js build and hosting can be free within the provider's current quotas, but Supabase Storage/database quotas and OpenFreeMap availability still apply. Vercel or Supabase may pause or limit service when free-tier limits or inactivity rules are reached; check their current terms and avoid uploading private or sensitive media to a public bucket.
 
 Run `npm run lint`, `npm run typecheck`, and `npm run build` before opening a pull request. Never commit credentials.
 

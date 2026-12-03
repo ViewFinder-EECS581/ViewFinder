@@ -12,31 +12,51 @@ import type { Viewpoint } from "@/lib/mock-viewpoints";
 import { RichText } from "@/features/viewpoints/rich-text";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 
-function ViewpointImage({ name, src }: { name: string; src: string }) {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
+function ViewpointMedia({
+  viewpoint,
+}: {
+  viewpoint: Viewpoint | SubmittedViewpoint;
+}) {
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const isVideo = "mediaType" in viewpoint && viewpoint.mediaType === "video";
 
   return (
-    <div className="detail-image-wrap" aria-busy={!imageLoaded && !imageFailed}>
-      {!imageLoaded && !imageFailed && (
-        <div className="detail-image-loading" role="status">Loading photo…</div>
+    <div className="detail-image-wrap" aria-busy={!mediaLoaded && !mediaFailed}>
+      {!mediaLoaded && !mediaFailed && (
+        <div className="detail-image-loading" role="status">
+          Loading {isVideo ? "video" : "photo"}…
+        </div>
       )}
-      {imageFailed ? (
+      {mediaFailed ? (
         <div className="detail-image-error" role="alert">
           <MapPin size={22} aria-hidden="true" />
-          <span>The photo couldn&apos;t be loaded.</span>
+          <span>The {isVideo ? "video" : "photo"} couldn&apos;t be loaded.</span>
         </div>
       ) : (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className={imageLoaded ? "detail-image loaded" : "detail-image"}
-            src={src}
-            alt={name}
-            onLoad={() => setImageLoaded(true)}
-            onError={() => setImageFailed(true)}
+        isVideo ? (
+          <video
+            aria-label={`${viewpoint.name} video`}
+            className={mediaLoaded ? "detail-image loaded" : "detail-image"}
+            controls
+            onError={() => setMediaFailed(true)}
+            onLoadedData={() => setMediaLoaded(true)}
+            playsInline
+            preload="metadata"
+            src={viewpoint.image}
           />
-        </>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={mediaLoaded ? "detail-image loaded" : "detail-image"}
+              src={viewpoint.image}
+              alt={viewpoint.name}
+              onLoad={() => setMediaLoaded(true)}
+              onError={() => setMediaFailed(true)}
+            />
+          </>
+        )
       )}
     </div>
   );
@@ -113,13 +133,15 @@ export function ViewpointDetail({ id }: { id: string }) {
     <main className="detail-shell">
       <header className="detail-header">
         <Link className="wordmark" href="/map" aria-label="ViewFinder map">
-          <span className="brand-mark" aria-hidden="true"><span /></span>
+          <span className="brand-mark" aria-hidden="true">
+            <MapPin size={14} strokeWidth={1.7} />
+          </span>
           <span>viewfinder</span>
         </Link>
         <Link className="upload-back" href="/map"><ArrowLeft size={16} /> Back to map</Link>
       </header>
       <article className="detail-layout">
-        <ViewpointImage key={viewpoint.image} name={viewpoint.name} src={viewpoint.image} />
+        <ViewpointMedia key={viewpoint.image} viewpoint={viewpoint} />
         <div className="detail-copy">
           <p className="eyebrow">{viewpoint.area}</p>
           <h1>{viewpoint.name}</h1>

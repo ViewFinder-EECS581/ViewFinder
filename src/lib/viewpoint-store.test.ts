@@ -33,6 +33,7 @@ describe("viewpoint database mapping", () => {
       latitude: 38.98,
       longitude: -95.24,
       note: "A quiet place to pause.",
+      mediaType: "image",
       image: "https://example.test/photo.webp",
       photoPath: "user-1/photo.webp",
       photoName: "photo.webp",
@@ -65,4 +66,27 @@ describe("viewpoint database mapping", () => {
 
     expect(viewpoint.note).toBe("safe");
   });
+
+  it.each(["clip.mp4", "clip.webm"])(
+    "marks %s as video media",
+    (photoName) => {
+      const viewpoint = mapViewpointRow(
+        {
+          id: "video-view",
+          user_id: "user-1",
+          name: "Riverside in motion",
+          area: "Uploaded viewpoint",
+          latitude: 38.98,
+          longitude: -95.24,
+          description: { type: "doc", content: [] },
+          photo_path: `user-1/${photoName}`,
+          photo_name: photoName,
+          created_at: "2026-03-01T12:00:00.000Z",
+        },
+        "https://example.test/clip",
+      );
+
+      expect(viewpoint.mediaType).toBe("video");
+    },
+  );
 });

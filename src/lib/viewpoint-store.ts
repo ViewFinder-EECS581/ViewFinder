@@ -6,8 +6,11 @@ import {
 import { createSupabaseBrowserClient } from "./supabase/client";
 import type { Json } from "./supabase/database.types";
 
+export type ViewpointMediaType = "image" | "video";
+
 export type SubmittedViewpoint = Viewpoint & {
   description: ReturnType<typeof sanitizeRichTextJson>;
+  mediaType: ViewpointMediaType;
   photoName: string;
   photoPath: string;
   userId: string;
@@ -55,6 +58,7 @@ export function mapViewpointRow(
     longitude: row.longitude,
     note: richTextText(description),
     description,
+    mediaType: /\.(mp4|webm)$/i.test(row.photo_path) ? "video" : "image",
     image,
     photoName: row.photo_name,
     photoPath: row.photo_path,

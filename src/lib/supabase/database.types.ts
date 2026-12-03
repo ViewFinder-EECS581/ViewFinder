@@ -17,6 +17,7 @@ export type Database = {
           area: string;
           latitude: number;
           longitude: number;
+          note: string;
           description: Json;
           photo_path: string;
           photo_name: string;
@@ -29,6 +30,7 @@ export type Database = {
           area: string;
           latitude: number;
           longitude: number;
+          note: string;
           description: Json;
           photo_path: string;
           photo_name: string;
@@ -41,6 +43,7 @@ export type Database = {
           area?: string;
           latitude?: number;
           longitude?: number;
+          note?: string;
           description?: Json;
           photo_path?: string;
           photo_name?: string;

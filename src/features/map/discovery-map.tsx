@@ -16,6 +16,7 @@ import {
   Search,
   SlidersHorizontal,
   Trees,
+  Video,
   Waves,
   X,
   type LucideIcon,
@@ -70,6 +71,8 @@ export function DiscoveryMap() {
     () => getAllViewpoints(submittedViewpoints),
     [submittedViewpoints],
   );
+  const selectedIsVideo =
+    "mediaType" in selected && selected.mediaType === "video";
   useEffect(() => {
     let active = true;
     void fetchSubmittedViewpoints()
@@ -225,7 +228,7 @@ export function DiscoveryMap() {
           aria-label="ViewFinder home"
         >
           <span className="brand-mark" aria-hidden="true">
-            <span />
+            <MapPin size={14} strokeWidth={1.7} />
           </span>
           <span>viewfinder</span>
         </Link>
@@ -419,9 +422,22 @@ export function DiscoveryMap() {
       >
         <div
           aria-hidden="true"
-          className="selected-image"
-          style={{ backgroundImage: `url("${selected.image}")` }}
+          className={
+            selectedIsVideo
+              ? "selected-image selected-video"
+              : "selected-image"
+          }
+          style={
+            selectedIsVideo
+              ? undefined
+              : { backgroundImage: `url("${selected.image}")` }
+          }
         >
+          {selectedIsVideo && (
+            <span className="selected-video-mark">
+              <Video aria-hidden="true" size={21} />
+            </span>
+          )}
           <span className="image-tag">
             <Compass size={13} />
             Worth the detour
