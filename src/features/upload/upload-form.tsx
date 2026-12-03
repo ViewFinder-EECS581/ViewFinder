@@ -229,10 +229,10 @@ export function UploadForm() {
             <Input name="title" placeholder="Name this view" required maxLength={80} />
           </label>
 
-          <label className="field">
+          <div className="field">
             <span>Description</span>
             <RichTextEditor value={description} onChange={setDescription} />
-          </label>
+          </div>
 
           <div className="photo-field">
             <span>Photo</span>
