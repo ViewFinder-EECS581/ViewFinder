@@ -65,12 +65,6 @@ export function UploadForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!photo) {
-      setError("Add a photo to continue.");
-      fileInputRef.current?.focus();
-      return;
-    }
-
     const data = new FormData(event.currentTarget);
     const title = String(data.get("title") ?? "").trim();
     const description = String(data.get("description") ?? "").trim();
@@ -92,22 +86,26 @@ export function UploadForm() {
 
     setSubmitting(true);
     try {
-      const uploadData = new FormData();
-      uploadData.append("photo", photo);
-      const uploadResponse = await fetch("/api/upload", {
-        method: "POST",
-        body: uploadData,
-      });
-      const uploaded = await uploadResponse.json() as
-        | { path: string; publicUrl: string }
-        | { error: string };
-      if (!uploadResponse.ok) {
-        throw new Error(
-          "error" in uploaded ? uploaded.error : "The photo upload failed.",
-        );
-      }
-      if (!("publicUrl" in uploaded)) {
-        throw new Error("The photo upload did not return a public URL.");
+      let image: string | undefined;
+      if (photo) {
+        const uploadData = new FormData();
+        uploadData.append("photo", photo);
+        const uploadResponse = await fetch("/api/upload", {
+          method: "POST",
+          body: uploadData,
+        });
+        const uploaded = await uploadResponse.json() as
+          | { path: string; publicUrl: string }
+          | { error: string };
+        if (!uploadResponse.ok) {
+          throw new Error(
+            "error" in uploaded ? uploaded.error : "The photo upload failed.",
+          );
+        }
+        if (!("publicUrl" in uploaded)) {
+          throw new Error("The photo upload did not return a public URL.");
+        }
+        image = uploaded.publicUrl;
       }
 
       const id = `${title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")}-${Date.now()}`;
@@ -119,8 +117,8 @@ export function UploadForm() {
         longitude,
         note: description,
         description,
-        image: uploaded.publicUrl,
-        photoName: photo.name,
+        image,
+        photoName: photo?.name,
         categoryIds,
       });
       router.push(`/viewpoints/${id}`);
@@ -153,7 +151,7 @@ export function UploadForm() {
         <div className="upload-heading">
           <p className="eyebrow">Share a good find</p>
           <h1>Add your viewpoint</h1>
-          <p>One photo, a little context, and the place that made you stop.</p>
+          <p>Share a place that made you stop. A photo is optional.</p>
         </div>
 
         <form className="upload-form" onSubmit={handleSubmit}>
@@ -173,7 +171,7 @@ export function UploadForm() {
           </label>
 
           <div className="photo-field">
-            <span>Photo</span>
+            <span>Photo <span className="optional-label">Optional</span></span>
             <input
               ref={fileInputRef}
               accept="image/png,image/jpeg,image/webp"

@@ -35,7 +35,12 @@ export function ViewpointDetail({ id }: { id: string }) {
       </header>
       <article className="detail-layout">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="detail-image" src={viewpoint.image} alt={viewpoint.name} />
+        {viewpoint.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="detail-image" src={viewpoint.image} alt={viewpoint.name} />
+        ) : (
+          <div className="detail-image detail-image-placeholder" aria-label="No photo added" />
+        )}
         <div className="detail-copy">
           <p className="eyebrow">{viewpoint.area}</p>
           <h1>{viewpoint.name}</h1>

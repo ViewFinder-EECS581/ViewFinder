@@ -5,7 +5,7 @@ export type Viewpoint = {
   latitude: number;
   longitude: number;
   note: string;
-  image: string;
+  image?: string;
   categoryIds?: string[];
 };
 

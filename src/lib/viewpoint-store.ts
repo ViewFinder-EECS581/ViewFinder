@@ -7,7 +7,7 @@ const VIEWPOINT_STORE_EVENT = "viewfinder:viewpoints-change";
 
 export type SubmittedViewpoint = Viewpoint & {
   description: string;
-  photoName: string;
+  photoName?: string;
 };
 
 export function getSubmittedViewpoints(): SubmittedViewpoint[] {

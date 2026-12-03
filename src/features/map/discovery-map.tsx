@@ -260,7 +260,7 @@ export function DiscoveryMap() {
         <div
           aria-hidden="true"
           className="selected-image"
-          style={{ backgroundImage: `url("${selected.image}")` }}
+          style={selected.image ? { backgroundImage: `url("${selected.image}")` } : undefined}
         >
           <span className="image-tag">
             <Compass size={13} />

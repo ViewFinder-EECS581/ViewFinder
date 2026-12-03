@@ -1312,6 +1312,14 @@ a {
   letter-spacing: 0.3px;
 }
 
+.optional-label {
+  margin-left: 6px;
+  color: #858c82;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .upload-form .field input,
 .upload-form textarea {
   width: 100%;
@@ -1521,6 +1529,11 @@ a {
   aspect-ratio: 4 / 3;
   border-radius: 8px;
   object-fit: cover;
+}
+
+.detail-image-placeholder {
+  display: block;
+  background: linear-gradient(145deg, #e1e6dc, #c5d0c2 55%, #aebda9);
 }
 
 .detail-description {
