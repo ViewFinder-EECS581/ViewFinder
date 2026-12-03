@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Building2,
   Compass,
   Crosshair,
   ListFilter,
@@ -14,8 +15,10 @@ import {
   Navigation,
   Search,
   SlidersHorizontal,
-  Sparkles,
+  Trees,
+  Waves,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
@@ -28,10 +31,16 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import {
-  getOnboardingDismissedSnapshot,
-  rememberOnboardingDismissal,
-  subscribeToOnboarding,
-} from "@/features/map/onboarding";
+  getViewpointFeature,
+  type ViewpointFeature,
+} from "@/features/map/viewpoint-feature";
+
+const viewpointFeatureIcons: Record<ViewpointFeature, LucideIcon> = {
+  water: Waves,
+  forest: Trees,
+  "city lights": Building2,
+  pin: MapPin,
+};
 
 const initialMapView = {
   longitude: mockViewpoints[0].longitude,
@@ -49,6 +58,9 @@ export function DiscoveryMap() {
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [mapFocused, setMapFocused] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [submittedViewpoints, setSubmittedViewpoints] = useState<
     SubmittedViewpoint[]
   >([]);
@@ -58,14 +70,6 @@ export function DiscoveryMap() {
     () => getAllViewpoints(submittedViewpoints),
     [submittedViewpoints],
   );
-  const onboardingDismissed = useSyncExternalStore(
-    subscribeToOnboarding,
-    getOnboardingDismissedSnapshot,
-    () => true,
-  );
-  const onboardingOpen = !onboardingDismissed;
-  const onboardingCloseRef = useRef<HTMLButtonElement>(null);
-
   useEffect(() => {
     let active = true;
     void fetchSubmittedViewpoints()
@@ -85,31 +89,11 @@ export function DiscoveryMap() {
     };
   }, []);
 
-  const dismissOnboarding = useCallback(() => {
-    try {
-      rememberOnboardingDismissal(window.localStorage);
-    } catch {
-      // The modal can still be dismissed when storage is unavailable.
-    }
-  }, []);
-
   useEffect(() => {
-    if (!onboardingOpen) return;
-
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    onboardingCloseRef.current?.focus();
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") dismissOnboarding();
-    }
-    window.addEventListener("keydown", handleEscape);
-    return () => {
-      window.removeEventListener("keydown", handleEscape);
-      previouslyFocused?.focus();
-    };
-  }, [dismissOnboarding, onboardingOpen]);
+    if (!locationError) return;
+    const timeoutId = window.setTimeout(() => setLocationError(""), 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, [locationError]);
 
   const visibleViewpoints = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -131,6 +115,45 @@ export function DiscoveryMap() {
     setListOpen(false);
   }
 
+  function centerOnUserLocation() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError("Location is unavailable in this browser.");
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setIsLocating(false);
+        mapRef.current?.flyTo({
+          center: [coords.longitude, coords.latitude],
+          zoom: 14.4,
+          pitch: initialMapView.pitch,
+          bearing: initialMapView.bearing,
+          duration: 900,
+        });
+      },
+      (error) => {
+        setIsLocating(false);
+        switch (error.code) {
+          case 1:
+            setLocationError("Location denied. Allow access in browser settings.");
+            break;
+          case 2:
+            setLocationError("Could not determine your location.");
+            break;
+          case 3:
+            setLocationError("Location request timed out. Try again.");
+            break;
+          default:
+            setLocationError("Could not access your location.");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 15_000 },
+    );
+  }
+
   async function handleSignOut() {
     setSignOutError("");
     try {
@@ -145,65 +168,11 @@ export function DiscoveryMap() {
   }
 
   return (
-    <main className="discovery-shell">
-      {onboardingOpen && (
-        <div className="onboarding-backdrop">
-          <section
-            aria-labelledby="onboarding-title"
-            aria-modal="true"
-            className="onboarding-modal"
-            role="dialog"
-          >
-            <button
-              aria-label="Close welcome guide"
-              className="onboarding-close"
-              onClick={dismissOnboarding}
-              ref={onboardingCloseRef}
-              type="button"
-            >
-              <X aria-hidden="true" size={18} />
-            </button>
-            <p className="eyebrow">Welcome to ViewFinder</p>
-            <h1 id="onboarding-title">Find a place worth slowing down for.</h1>
-            <div className="onboarding-steps">
-              <div className="onboarding-step">
-                <span className="onboarding-icon">
-                  <Compass aria-hidden="true" size={19} />
-                </span>
-                <div>
-                  <strong>Explore the map</strong>
-                  <p>Drag to move, pinch or scroll to zoom, and select a marker to view a place.</p>
-                </div>
-              </div>
-              <div className="onboarding-step">
-                <span className="onboarding-icon">
-                  <SlidersHorizontal aria-hidden="true" size={19} />
-                </span>
-                <div>
-                  <strong>Search and filter</strong>
-                  <p>Use search or Filters to narrow down viewpoints and find a view that fits.</p>
-                </div>
-              </div>
-              <div className="onboarding-step">
-                <span className="onboarding-icon">
-                  <MapPin aria-hidden="true" size={19} />
-                </span>
-                <div>
-                  <strong>Share a viewpoint</strong>
-                  <p>Select Upload, add a photo and location details, then share your good find.</p>
-                </div>
-              </div>
-            </div>
-            <button
-              className="onboarding-primary"
-              onClick={dismissOnboarding}
-              type="button"
-            >
-              Explore the map
-            </button>
-          </section>
-        </div>
-      )}
+    <main
+      className={
+        mapFocused ? "discovery-shell map-exploring" : "discovery-shell"
+      }
+    >
       <BaseMap
         mapRef={mapRef}
         center={{
@@ -215,8 +184,10 @@ export function DiscoveryMap() {
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
       >
-        {viewpoints.map((viewpoint, index) => {
+        {viewpoints.map((viewpoint) => {
           const isSelected = selected.id === viewpoint.id;
+          const feature = getViewpointFeature(viewpoint.tags);
+          const FeatureIcon = viewpointFeatureIcons[feature];
           return (
             <Marker
               anchor="bottom"
@@ -229,17 +200,13 @@ export function DiscoveryMap() {
               }}
             >
               <button
-                aria-label={`View ${viewpoint.name}`}
+                aria-label={`View ${viewpoint.name} (${feature})`}
                 className={isSelected ? "map-marker selected" : "map-marker"}
                 onClick={(event) => event.stopPropagation()}
                 title={viewpoint.name}
                 type="button"
               >
-                {isSelected ? (
-                  <MapPin aria-hidden="true" size={18} />
-                ) : (
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                )}
+                <FeatureIcon aria-hidden="true" size={17} />
               </button>
             </Marker>
           );
@@ -249,7 +216,9 @@ export function DiscoveryMap() {
         </div>
       </BaseMap>
 
-      <header className="map-topbar">
+      <header
+        className={mapFocused ? "map-topbar is-exploring" : "map-topbar"}
+      >
         <Link
           className="wordmark map-wordmark"
           href="/"
@@ -260,12 +229,39 @@ export function DiscoveryMap() {
           </span>
           <span>viewfinder</span>
         </Link>
+        <nav aria-label="Map views" className="map-view-tabs">
+          <button
+            aria-pressed={!mapFocused}
+            className={!mapFocused ? "map-view-tab active" : "map-view-tab"}
+            onClick={() => {
+              setMapFocused(false);
+              setListOpen(true);
+            }}
+            type="button"
+          >
+            <ListFilter aria-hidden="true" size={15} />
+            Catalog
+          </button>
+          <button
+            aria-pressed={mapFocused}
+            className={mapFocused ? "map-view-tab active" : "map-view-tab"}
+            onClick={() => {
+              setMapFocused(true);
+              setListOpen(false);
+              setFiltersOpen(false);
+            }}
+            type="button"
+          >
+            <Compass aria-hidden="true" size={15} />
+            Explore
+          </button>
+        </nav>
         <div className="map-search">
           <Search aria-hidden="true" size={17} />
           <input
             aria-label="Search places"
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find somewhere…"
+            placeholder="Search viewpoints…"
             value={search}
           />
         </div>
@@ -341,12 +337,12 @@ export function DiscoveryMap() {
       <aside className={`place-panel${listOpen ? " open" : ""}`}>
         <div className="panel-heading">
           <div>
-            <p className="eyebrow">A good place to start</p>
+            <p className="eyebrow">Viewpoint catalog</p>
             <h1>Lawrence, Kansas</h1>
           </div>
         </div>
         <p className="panel-subtitle">
-          A few favorite places, shared by locals.
+          Browse places and viewpoints shared by the local community.
         </p>
         {(viewpointLoadError ||
           signOutError ||
@@ -368,42 +364,52 @@ export function DiscoveryMap() {
               </button>
             </div>
           ) : (
-            visibleViewpoints.map((viewpoint, index) => (
-              <button
-                aria-pressed={selected.id === viewpoint.id}
-                className={
-                  selected.id === viewpoint.id
-                    ? "place-row selected"
-                    : "place-row"
-                }
-                key={viewpoint.id}
-                onClick={() => selectViewpoint(viewpoint)}
-                type="button"
-              >
-                <span className="place-index">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="place-row-copy">
-                  <strong>{viewpoint.name}</strong>
-                  <span>{viewpoint.area.split(" · ")[0]}</span>
-                </span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="place-arrow"
-                  size={16}
-                />
-              </button>
-            ))
+            visibleViewpoints.map((viewpoint) => {
+              const feature = getViewpointFeature(viewpoint.tags);
+              const FeatureIcon = viewpointFeatureIcons[feature];
+              return (
+                <button
+                  aria-label={`${viewpoint.name}, ${feature}, ${
+                    viewpoint.area.split(" · ")[0]
+                  }`}
+                  aria-pressed={selected.id === viewpoint.id}
+                  className={
+                    selected.id === viewpoint.id
+                      ? "place-row selected"
+                      : "place-row"
+                  }
+                  key={viewpoint.id}
+                  onClick={() => selectViewpoint(viewpoint)}
+                  type="button"
+                >
+                  <span aria-hidden="true" className="place-index">
+                    <FeatureIcon size={15} />
+                  </span>
+                  <span className="place-row-copy">
+                    <strong>{viewpoint.name}</strong>
+                    <span>{viewpoint.area.split(" · ")[0]}</span>
+                  </span>
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="place-arrow"
+                    size={16}
+                  />
+                </button>
+              );
+            })
           )}
         </div>
 
         <button
           className="panel-footer-button"
-          onClick={() => setListOpen(false)}
+          onClick={() => {
+            setMapFocused(true);
+            setListOpen(false);
+          }}
           type="button"
         >
-          <Sparkles aria-hidden="true" size={15} />
-          <span>Showing places to slow down</span>
+          <Compass aria-hidden="true" size={15} />
+          <span>Explore the map</span>
         </button>
       </aside>
 
@@ -450,23 +456,30 @@ export function DiscoveryMap() {
 
       <div className="map-tools">
         <button
-          aria-label="Return to map center"
-          className="icon-button locate-button"
-          onClick={() =>
-            mapRef.current?.flyTo({
-              center: [initialMapView.longitude, initialMapView.latitude],
-              zoom: initialMapView.zoom,
-              pitch: initialMapView.pitch,
-              bearing: initialMapView.bearing,
-              duration: 900,
-            })
+          aria-label={
+            isLocating ? "Finding your location" : "Center map on my location"
           }
-          title="Return to Lawrence"
+          className="icon-button locate-button"
+          disabled={isLocating}
+          onClick={centerOnUserLocation}
+          title="Center map on my location"
           type="button"
         >
           <Crosshair size={17} />
         </button>
       </div>
+      {locationError && (
+        <div className="location-error" role="alert">
+          <span>{locationError}</span>
+          <button
+            aria-label="Dismiss location notification"
+            onClick={() => setLocationError("")}
+            type="button"
+          >
+            <X aria-hidden="true" size={15} />
+          </button>
+        </div>
+      )}
 
       <div className="map-caption">
         <ListFilter aria-hidden="true" size={13} />

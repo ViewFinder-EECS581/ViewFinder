@@ -475,6 +475,63 @@ a {
 }
 
 .application-header-controls {
+.map-view-tabs {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #e8ebe4;
+  border-radius: 4px;
+  background: #f5f6f2;
+}
+
+.map-view-tab {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #697366;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.map-view-tab.active {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(34 42 35 / 10%);
+  color: var(--green-dark);
+}
+
+.map-view-tab:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.map-topbar.is-exploring {
+  right: auto;
+  width: max-content;
+  padding-right: 14px;
+}
+
+.map-topbar.is-exploring .map-search,
+.map-topbar.is-exploring .topbar-actions,
+.map-topbar.is-exploring .mobile-list-toggle {
+  display: none;
+}
+
+.map-exploring .place-panel,
+.map-exploring .selected-card,
+.map-exploring .filter-popover,
+.map-exploring .map-caption {
+  display: none;
+}
+
   display: flex;
   align-items: center;
   gap: 12px;
@@ -672,6 +729,10 @@ a {
   padding: 0 11px;
   border: 1px solid #eaebe6;
   border-radius: 4px;
+.place-index svg {
+  display: block;
+}
+
   background: #fafaf7;
   color: #858c81;
 }
@@ -881,6 +942,55 @@ a {
   opacity: 0;
   transition: opacity 120ms ease;
 }
+.map-tools > .icon-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.location-error {
+  display: flex;
+  position: absolute;
+  z-index: 5;
+  top: 96px;
+  left: 50%;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border: 1px solid #ecd5cf;
+  border-radius: 6px;
+  background: rgb(255 250 248 / 97%);
+  box-shadow: 0 5px 16px rgb(34 42 35 / 12%);
+  color: #854c43;
+  font-size: 11px;
+  line-height: 1.35;
+  transform: translateX(-50%);
+}
+
+.location-error > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.location-error > button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.location-error > button:hover {
+  background: rgb(163 77 63 / 9%);
+}
+
 
 .place-row:hover .place-arrow,
 .place-row.selected .place-arrow {
@@ -1037,6 +1147,24 @@ a {
   border-radius: 4px;
   background: var(--green);
   color: white;
+  .map-topbar.is-exploring {
+    right: auto;
+    left: 12px;
+    width: max-content;
+  }
+
+  .map-view-tabs {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .map-view-tab {
+    height: 32px;
+    gap: 5px;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -1147,6 +1275,14 @@ a {
   border-radius: 5px;
   background: #fff;
   box-shadow: var(--shadow);
+  .location-error {
+    top: 76px;
+    left: 12px;
+    width: auto;
+    max-width: calc(100vw - 72px);
+    transform: none;
+  }
+
 }
 
 .filter-popover strong {
@@ -1168,6 +1304,33 @@ a {
 }
 
 .filter-options button {
+@media (min-width: 681px) and (max-width: 900px) {
+  .map-topbar {
+    gap: 12px;
+    padding-right: 10px;
+    padding-left: 14px;
+  }
+
+  .map-search {
+    width: min(18vw, 200px);
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .quiet-button,
+  .profile-chip {
+    gap: 5px;
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .profile-chip > span:last-child {
+    display: none;
+  }
+}
+
   padding: 7px 9px;
   border: 1px solid #e3e8e0;
   border-radius: 3px;
