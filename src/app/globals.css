@@ -404,7 +404,6 @@ a {
 .field input:focus {
   border-color: #78927d;
   box-shadow: 0 0 0 3px rgb(87 125 96 / 9%);
-  outline: 0;
 }
 
 .primary-button {
@@ -703,6 +702,11 @@ a {
   color: var(--ink);
   font-size: 12px;
   outline: 0;
+}
+
+.map-search:focus-within {
+  outline: 2px solid #6d9477;
+  outline-offset: 2px;
 }
 
 .map-search input::placeholder {
@@ -1370,11 +1374,16 @@ a {
     max-height: 44svh;
     padding: 17px 17px 12px;
     transform: translateY(calc(100% + 28px));
-    transition: transform 200ms ease;
+    visibility: hidden;
+    transition:
+      transform 200ms ease,
+      visibility 0s linear 200ms;
   }
 
   .place-panel.open {
     transform: translateY(0);
+    visibility: visible;
+    transition: transform 200ms ease;
   }
 
   .panel-heading h1 {
@@ -1402,6 +1411,7 @@ a {
   .selected-card.mobile-hidden {
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
   }
 
   .selected-image {
@@ -1586,7 +1596,11 @@ a {
   color: var(--ink);
   font-size: 14px;
   line-height: 1.55;
-  outline: none;
+}
+
+.rich-text-editor-content:focus-visible {
+  outline: 2px solid #6d9477;
+  outline-offset: -2px;
 }
 
 .rich-text-editor-content p {
@@ -1612,6 +1626,11 @@ a {
   overflow: hidden;
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
+}
+
+.photo-input:focus-visible + label {
+  outline: 2px solid #6d9477;
+  outline-offset: 3px;
 }
 
 .photo-drop,

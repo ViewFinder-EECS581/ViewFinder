@@ -325,7 +325,7 @@ export function UploadForm() {
             <FieldError id="title-error" message={fieldErrors.title} />
           </label>
 
-          <label className="field">
+          <div className="field">
             <span>Description</span>
             <RichTextEditor
               value={description}
@@ -335,7 +335,7 @@ export function UploadForm() {
               }}
             />
             <FieldError id="description-error" message={fieldErrors.description} />
-          </label>
+          </div>
 
           <div className="photo-field">
             <span>Photo</span>
