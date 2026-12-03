@@ -1,18 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  PhotoUploadError,
-  validatePhoto,
-  type PhotoMimeType,
+  MAX_VIDEO_BYTES,
+  MediaUploadError,
+  validateMedia,
+  type MediaMimeType,
 } from "@/features/upload/upload-service";
 import { stripImageMetadata } from "@/features/upload/strip-metadata";
 
 export const runtime = "nodejs";
 
-function extensionForType(type: PhotoMimeType): string {
-  if (type === "image/png") return "png";
-  if (type === "image/jpeg") return "jpg";
-  return "webp";
+function extensionForType(type: MediaMimeType): string {
+  switch (type) {
+    case "image/png":
+      return "png";
+    case "image/jpeg":
+      return "jpg";
+    case "image/webp":
+      return "webp";
+    case "video/mp4":
+      return "mp4";
+    case "video/webm":
+      return "webm";
+  }
 }
 
 export async function POST(request: Request) {
@@ -24,7 +34,7 @@ export async function POST(request: Request) {
     )
   ) {
     return Response.json(
-      { error: "Photo storage is not configured." },
+      { error: "Media storage is not configured." },
       { status: 503 },
     );
   }
@@ -34,7 +44,7 @@ export async function POST(request: Request) {
     supabase = await createSupabaseServerClient();
   } catch {
     return Response.json(
-      { error: "Photo upload is unavailable." },
+      { error: "Media upload is unavailable." },
       { status: 503 },
     );
   }
@@ -44,8 +54,20 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) {
     return Response.json(
-      { error: "Sign in before uploading a photo." },
+      { error: "Sign in before uploading media." },
       { status: 401 },
+    );
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (
+    contentLengthHeader &&
+    Number.isFinite(Number(contentLengthHeader)) &&
+    Number(contentLengthHeader) > MAX_VIDEO_BYTES + 1024 * 1024
+  ) {
+    return Response.json(
+      { error: "The upload request exceeds the 50 MB limit." },
+      { status: 413 },
     );
   }
 
@@ -54,38 +76,41 @@ export async function POST(request: Request) {
     formData = await request.formData();
   } catch {
     return Response.json(
-      { error: "The upload request must contain a photo." },
+      { error: "The upload request must contain a photo or video." },
       { status: 400 },
     );
   }
 
-  const file = formData.get("photo");
+  const file = formData.get("media");
   if (!(file instanceof File)) {
     return Response.json(
-      { error: "The upload request must contain a photo." },
+      { error: "The upload request must contain a photo or video." },
       { status: 400 },
     );
   }
 
   try {
+    const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const type = validateMedia(header, file.type, file.size);
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = validatePhoto(bytes, file.type, bytes.byteLength);
-    // Never store the photographer's GPS data: public copies must be clean.
-    const cleanBytes = await stripImageMetadata(bytes, type);
+    const storedBytes =
+      type === "video/mp4" || type === "video/webm"
+        ? bytes
+        : await stripImageMetadata(bytes, type);
     const extension = extensionForType(type);
     const path = `${user.id}/${randomUUID()}.${extension}`;
     const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
 
     const { error: uploadError } = await supabase.storage
       .from(bucket)
-      .upload(path, cleanBytes, {
+      .upload(path, storedBytes, {
         contentType: type,
         upsert: false,
       });
 
     if (uploadError) {
       return Response.json(
-        { error: "The photo could not be stored." },
+        { error: "The media could not be stored." },
         { status: 502 },
       );
     }
@@ -96,11 +121,11 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    if (error instanceof PhotoUploadError) {
+    if (error instanceof MediaUploadError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
     return Response.json(
-      { error: "The photo could not be read." },
+      { error: "The media could not be read." },
       { status: 400 },
     );
   }

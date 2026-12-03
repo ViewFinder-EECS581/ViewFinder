@@ -14,6 +14,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Video,
   X,
 } from "lucide-react";
 import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/viewpoint-store";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
+import { isVideoMediaUrl } from "@/features/viewpoints/detail-model";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
@@ -106,6 +108,7 @@ export function DiscoveryMap() {
       `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
   }, [search, viewpoints]);
+  const selectedIsVideo = isVideoMediaUrl(selected.image);
 
   function closeList() {
     // On mobile the panel hides; move focus to the visible toggle.
@@ -194,7 +197,7 @@ export function DiscoveryMap() {
           aria-label="ViewFinder home"
         >
           <span className="brand-mark" aria-hidden="true">
-            <span />
+            <MapPin size={14} strokeWidth={1.7} />
           </span>
           <span>viewfinder</span>
         </Link>
@@ -379,13 +382,20 @@ export function DiscoveryMap() {
       >
         <div
           aria-hidden="true"
-          className="selected-image"
-          style={{ backgroundImage: `url("${selected.image}")` }}
+          className={selectedIsVideo ? "selected-image selected-video" : "selected-image"}
+          style={selectedIsVideo ? undefined : { backgroundImage: `url("${selected.image}")` }}
         >
-          <span className="image-tag">
-            <Compass size={13} />
-            Worth the detour
-          </span>
+          {selectedIsVideo ? (
+            <span className="image-tag">
+              <Video size={13} />
+              Video
+            </span>
+          ) : (
+            <span className="image-tag">
+              <Compass size={13} />
+              Worth the detour
+            </span>
+          )}
         </div>
         <div className="selected-content">
           <div className="selected-copy">

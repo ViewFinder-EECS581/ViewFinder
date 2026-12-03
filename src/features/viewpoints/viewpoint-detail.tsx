@@ -17,6 +17,7 @@ import {
   getCreatorName,
   getDetailImageUrl,
   getPhotoAltText,
+  isVideoMediaUrl,
   normalizeViewpointId,
 } from "@/features/viewpoints/detail-model";
 
@@ -24,7 +25,9 @@ function DetailHeader() {
   return (
     <header className="detail-header">
       <Link className="wordmark" href="/map" aria-label="ViewFinder map">
-        <span className="brand-mark" aria-hidden="true"><span /></span>
+        <span className="brand-mark" aria-hidden="true">
+          <MapPin size={14} strokeWidth={1.7} />
+        </span>
         <span>viewfinder</span>
       </Link>
       <Link className="upload-back" href="/map"><ArrowLeft size={16} aria-hidden="true" /> Back to map</Link>
@@ -32,33 +35,54 @@ function DetailHeader() {
   );
 }
 
-function ViewpointImage({ alt, src }: { alt: string; src: string }) {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
+function ViewpointMedia({
+  alt,
+  src,
+  isVideo,
+}: {
+  alt: string;
+  src: string;
+  isVideo: boolean;
+}) {
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
 
   return (
-    <div className="detail-image-wrap" aria-busy={!imageLoaded && !imageFailed}>
-      {!imageLoaded && !imageFailed && (
-        <div className="detail-image-loading" role="status">Loading photo…</div>
+    <div className="detail-image-wrap" aria-busy={!mediaLoaded && !mediaFailed}>
+      {!mediaLoaded && !mediaFailed && (
+        <div className="detail-image-loading" role="status">
+          Loading {isVideo ? "video" : "photo"}…
+        </div>
       )}
-      {imageFailed ? (
+      {mediaFailed ? (
         <div className="detail-image-error" role="alert">
           <MapPin size={22} aria-hidden="true" />
-          <span>The photo couldn&apos;t be loaded.</span>
+          <span>The media couldn&apos;t be loaded.</span>
         </div>
       ) : (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+        isVideo ? (
+          <video
+            aria-label={alt}
+            className={mediaLoaded ? "detail-image loaded" : "detail-image"}
+            controls
+            playsInline
+            preload="metadata"
+            src={src}
+            onLoadedData={() => setMediaLoaded(true)}
+            onError={() => setMediaFailed(true)}
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
-            className={imageLoaded ? "detail-image loaded" : "detail-image"}
+            className={mediaLoaded ? "detail-image loaded" : "detail-image"}
             src={src}
             alt={alt}
             decoding="async"
             fetchPriority="high"
-            onLoad={() => setImageLoaded(true)}
-            onError={() => setImageFailed(true)}
+            onLoad={() => setMediaLoaded(true)}
+            onError={() => setMediaFailed(true)}
           />
-        </>
+        )
       )}
     </div>
   );
@@ -112,14 +136,19 @@ export function ViewpointDetail({ id }: { id: string }) {
 
   const creator = getCreatorName(viewpoint);
   const capturedAt = formatCapturedAt(viewpoint.capturedAt);
+  const isVideo = isVideoMediaUrl(viewpoint.image);
+  const mediaAlt = isVideo
+    ? `Video of ${viewpoint.name}, a viewpoint in ${viewpoint.area}`
+    : getPhotoAltText(viewpoint);
 
   return (
     <main className="detail-shell">
       <DetailHeader />
       <article className="detail-layout" aria-labelledby="viewpoint-title">
-        <ViewpointImage
+        <ViewpointMedia
           key={viewpoint.image}
-          alt={getPhotoAltText(viewpoint)}
+          alt={mediaAlt}
+          isVideo={isVideo}
           src={getDetailImageUrl(viewpoint.image)}
         />
         <div className="detail-copy">
@@ -129,7 +158,11 @@ export function ViewpointDetail({ id }: { id: string }) {
             <UserRound size={15} aria-hidden="true" />
             <span>Shared by <strong>{creator}</strong></span>
           </p>
-          {capturedAt && <p className="detail-captured">Photographed {capturedAt}</p>}
+          {capturedAt && (
+            <p className="detail-captured">
+              {isVideo ? "Recorded" : "Photographed"} {capturedAt}
+            </p>
+          )}
           {"description" in viewpoint ? (
             <RichText value={viewpoint.description} />
           ) : (

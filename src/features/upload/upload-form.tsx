@@ -3,15 +3,24 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, LoaderCircle, MapPin } from "lucide-react";
+import {
+  ArrowLeft,
+  ImagePlus,
+  LoaderCircle,
+  MapPin,
+  Square,
+  Video,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isSignedIn, subscribeToAuthSession } from "@/lib/auth-session";
 import { saveSubmittedViewpoint } from "@/lib/viewpoint-store";
 import {
-  PHOTO_ACCEPT,
+  MAX_VIDEO_BYTES,
+  MEDIA_ACCEPT,
   getFriendlyUploadError,
-  validatePhoto,
+  normalizeMediaMimeType,
+  validateMedia,
 } from "@/features/upload/upload-service";
 import { extractPhotoMetadata, type PhotoMetadata } from "@/features/upload/exif";
 import { RichTextEditor, type JSONContent } from "@/features/upload/rich-text-editor";
@@ -24,8 +33,16 @@ import {
 } from "@/lib/validation/viewpoint";
 
 const subscribeToNothing = () => () => {};
+const MAX_RECORDING_DURATION_MS = 10_000;
+const RECORDING_MIME_TYPES = [
+  "video/mp4;codecs=avc1.42E01E",
+  "video/mp4",
+  "video/webm;codecs=vp9",
+  "video/webm;codecs=vp8",
+  "video/webm",
+];
 
-type FormField = ViewpointField | "photo";
+type FormField = ViewpointField | "media";
 type FormFieldErrors = Partial<Record<FormField, string>>;
 
 // Visual order of the fields, so focus lands on the first problem a sighted
@@ -33,7 +50,7 @@ type FormFieldErrors = Partial<Record<FormField, string>>;
 const FIELD_FOCUS_TARGETS: [FormField, string][] = [
   ["title", "[name='title']"],
   ["description", ".rich-text-editor-content"],
-  ["photo", "#viewpoint-photo"],
+  ["media", "#viewpoint-media"],
   ["latitude", "[name='latitude']"],
   ["longitude", "[name='longitude']"],
 ];
@@ -53,7 +70,7 @@ async function checkViewpointOnServer(input: Record<string, unknown>): Promise<S
       body: JSON.stringify(input),
     });
   } catch {
-    // getFriendlyUploadError would blame "photo storage" for a TypeError here.
+    // Keep viewpoint validation errors separate from media storage errors.
     throw new Error("We couldn't reach ViewFinder. Check your connection and try again.");
   }
 
@@ -86,6 +103,15 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function UploadForm() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRequest = useRef(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordingTimeoutRef = useRef<number | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingSizeRef = useRef(0);
+  const recordingTooLargeRef = useRef(false);
+  const recordingFailedRef = useRef(false);
+  const mountedRef = useRef(false);
   const hydrated = useSyncExternalStore(
     subscribeToNothing,
     () => true,
@@ -96,10 +122,13 @@ export function UploadForm() {
     isSignedIn,
     () => false,
   );
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [media, setMedia] = useState<File | null>(null);
+  const [mediaKind, setMediaKind] = useState<"photo" | "video">("photo");
   const [preview, setPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [readingPhoto, setReadingPhoto] = useState(false);
+  const [readingMedia, setReadingMedia] = useState(false);
+  const [requestingCamera, setRequestingCamera] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
   const [latitude, setLatitude] = useState("");
@@ -111,8 +140,6 @@ export function UploadForm() {
   // something the user entered themselves.
   const locationFromPhoto = useRef(false);
   const timeFromPhoto = useRef(false);
-  // Guards against a slow read of an earlier photo overwriting a newer choice.
-  const photoRequest = useRef(0);
   const [description, setDescription] = useState<JSONContent>({
     type: "doc",
     content: [{ type: "paragraph" }],
@@ -129,6 +156,26 @@ export function UploadForm() {
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      mediaRequest.current += 1;
+      if (recordingTimeoutRef.current !== null) {
+        window.clearTimeout(recordingTimeoutRef.current);
+      }
+      const recorder = recorderRef.current;
+      if (recorder) {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+        if (recorder.state !== "inactive") recorder.stop();
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, []);
 
   function clearFieldError(field: FormField) {
     // Returning the same object skips a re-render when there's nothing to clear.
@@ -177,44 +224,185 @@ export function UploadForm() {
     );
   }
 
-  function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.target;
-    const file = input.files?.[0] ?? null;
-    const requestId = ++photoRequest.current;
+  function clearPhotoDerivedMetadata() {
+    if (locationFromPhoto.current) {
+      setLatitude("");
+      setLongitude("");
+      locationFromPhoto.current = false;
+    }
+    if (timeFromPhoto.current) {
+      setCapturedAt("");
+      timeFromPhoto.current = false;
+    }
+    setMetadataNote("Videos do not include location data. Enter the location below.");
+  }
+
+  async function handleMediaFile(file: File | null) {
+    const requestId = ++mediaRequest.current;
     setError("");
-    clearFieldError("photo");
+    clearFieldError("media");
     setMetadataNote("");
     if (!file) {
-      setPhoto(null);
+      setMedia(null);
       setPreview("");
-      setReadingPhoto(false);
+      setMediaKind("photo");
+      setReadingMedia(false);
       return;
     }
-    setReadingPhoto(true);
-    setPhoto(null);
+
+    setReadingMedia(true);
+    setMedia(null);
     setPreview("");
-    void (async () => {
-      try {
+    try {
+      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const type = validateMedia(header, file.type, file.size);
+      if (type.startsWith("image/")) {
         const buffer = await file.arrayBuffer();
-        validatePhoto(new Uint8Array(buffer), file.type, file.size);
-        // Never throws: a photo without readable EXIF just returns {}.
         const metadata = await extractPhotoMetadata(buffer);
-        if (requestId !== photoRequest.current) return;
-        setPhoto(file);
+        if (requestId !== mediaRequest.current) return;
+        setMedia(file);
+        setMediaKind("photo");
         setPreview(URL.createObjectURL(file));
         applyMetadata(metadata);
-      } catch (validationError) {
-        if (requestId !== photoRequest.current) return;
-        const message =
-          validationError instanceof Error
-            ? validationError.message
-            : "Choose a valid PNG, JPEG, or WEBP image.";
-        setFieldErrors((current) => ({ ...current, photo: message }));
-        input.value = "";
-      } finally {
-        if (requestId === photoRequest.current) setReadingPhoto(false);
+      } else {
+        if (requestId !== mediaRequest.current) return;
+        clearPhotoDerivedMetadata();
+        setMedia(file);
+        setMediaKind("video");
+        setPreview(URL.createObjectURL(file));
       }
-    })();
+    } catch (validationError) {
+      if (requestId !== mediaRequest.current) return;
+      const message =
+        validationError instanceof Error
+          ? validationError.message
+          : "Choose a valid photo or video.";
+      setFieldErrors((current) => ({ ...current, media: message }));
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } finally {
+      if (requestId === mediaRequest.current) setReadingMedia(false);
+    }
+  }
+
+  function handleMediaChange(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    void handleMediaFile(file);
+    if (!file) input.value = "";
+  }
+
+  function stopCameraStream() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }
+
+  function stopRecording() {
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+  }
+
+  async function startRecording() {
+    setError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Camera recording is not available in this browser.");
+      return;
+    }
+    if (typeof MediaRecorder === "undefined") {
+      setError("Video recording is not supported in this browser.");
+      return;
+    }
+
+    setRequestingCamera(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
+      const mimeType = RECORDING_MIME_TYPES.find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
+      const recorder = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType } : undefined,
+      );
+      recorderRef.current = recorder;
+      recordingChunksRef.current = [];
+      recordingSizeRef.current = 0;
+      recordingTooLargeRef.current = false;
+      recordingFailedRef.current = false;
+      recorder.ondataavailable = (event) => {
+        if (!event.data.size) return;
+        const nextSize = recordingSizeRef.current + event.data.size;
+        if (nextSize > MAX_VIDEO_BYTES) {
+          recordingTooLargeRef.current = true;
+          stopRecording();
+          return;
+        }
+        recordingChunksRef.current.push(event.data);
+        recordingSizeRef.current = nextSize;
+      };
+      recorder.onerror = () => {
+        recordingFailedRef.current = true;
+        setError("The video recording was interrupted. Try again.");
+      };
+      recorder.onstop = () => {
+        if (recordingTimeoutRef.current !== null) {
+          window.clearTimeout(recordingTimeoutRef.current);
+          recordingTimeoutRef.current = null;
+        }
+        recorderRef.current = null;
+        stopCameraStream();
+        setRecording(false);
+
+        if (recordingFailedRef.current) return;
+        if (recordingTooLargeRef.current) {
+          setError("The recording exceeded the 50 MB limit. Try a shorter video.");
+          return;
+        }
+        const chunks = recordingChunksRef.current;
+        if (!chunks.length) {
+          setError("No video data was recorded. Try again.");
+          return;
+        }
+        const recordedType = normalizeMediaMimeType(
+          recorder.mimeType || chunks[0].type,
+        );
+        if (recordedType !== "video/mp4" && recordedType !== "video/webm") {
+          setError("This browser could not create a supported MP4 or WebM video.");
+          return;
+        }
+        const extension = recordedType === "video/mp4" ? "mp4" : "webm";
+        const recordedFile = new File(
+          chunks,
+          `viewfinder-recording-${Date.now()}.${extension}`,
+          { type: recordedType },
+        );
+        void handleMediaFile(recordedFile);
+      };
+
+      recorder.start(250);
+      setRecording(true);
+      recordingTimeoutRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, MAX_RECORDING_DURATION_MS);
+    } catch (cameraError) {
+      stopCameraStream();
+      if (!mountedRef.current) return;
+      if (cameraError instanceof DOMException && cameraError.name === "NotAllowedError") {
+        setError("Camera access was denied. Allow camera access to record a video.");
+      } else if (cameraError instanceof DOMException && cameraError.name === "NotFoundError") {
+        setError("No camera was found. Choose an existing video file instead.");
+      } else {
+        setError("Couldn't start video recording. Check camera access and try again.");
+      }
+    } finally {
+      if (mountedRef.current) setRequestingCamera(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -230,8 +418,8 @@ export function UploadForm() {
     };
     const clientCheck = validateViewpointInput(input);
     const clientErrors: FormFieldErrors = clientCheck.ok ? {} : { ...clientCheck.fieldErrors };
-    if (!photo) clientErrors.photo = "Add a photo to continue.";
-    if (!clientCheck.ok || !photo) {
+    if (!media) clientErrors.media = "Add a photo or video to continue.";
+    if (!clientCheck.ok || !media) {
       showFieldErrors(form, clientErrors);
       return;
     }
@@ -239,7 +427,7 @@ export function UploadForm() {
 
     setSubmitting(true);
     try {
-      // Server check runs before the photo upload so a rejected viewpoint
+      // Server check runs before the media upload so a rejected viewpoint
       // never leaves an orphaned file in storage.
       const serverCheck = await checkViewpointOnServer(input);
       if (!serverCheck.ok) {
@@ -251,7 +439,7 @@ export function UploadForm() {
       const { latitude, longitude } = serverCheck.value;
 
       const uploadData = new FormData();
-      uploadData.append("photo", photo);
+      uploadData.append("media", media);
       const uploadResponse = await fetch("/api/upload", {
         method: "POST",
         body: uploadData,
@@ -261,11 +449,11 @@ export function UploadForm() {
         | { error: string };
       if (!uploadResponse.ok) {
         throw new Error(
-          "error" in uploaded ? uploaded.error : "The photo upload failed.",
+          "error" in uploaded ? uploaded.error : "The media upload failed.",
         );
       }
       if (!("publicUrl" in uploaded)) {
-        throw new Error("The photo upload did not return a public URL.");
+        throw new Error("The media upload did not return a public URL.");
       }
 
       const id = `${title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")}-${Date.now()}`;
@@ -278,7 +466,7 @@ export function UploadForm() {
         note: descriptionText,
         description: descriptionJson,
         image: uploaded.publicUrl,
-        photoName: photo.name,
+        photoName: media.name,
         ...(capturedAt ? { capturedAt } : {}),
       });
       router.push(`/viewpoints/${id}`);
@@ -295,7 +483,9 @@ export function UploadForm() {
     <main className="upload-shell">
       <header className="upload-header">
         <Link className="wordmark" href="/map" aria-label="ViewFinder map">
-          <span className="brand-mark" aria-hidden="true"><span /></span>
+          <span className="brand-mark" aria-hidden="true">
+            <MapPin size={14} strokeWidth={1.7} />
+          </span>
           <span>viewfinder</span>
         </Link>
         <Link className="upload-back" href="/map">
@@ -307,7 +497,7 @@ export function UploadForm() {
         <div className="upload-heading">
           <p className="eyebrow">Share a good find</p>
           <h1>Add your viewpoint</h1>
-          <p>One photo, a little context, and the place that made you stop.</p>
+          <p>A photo or video, a little context, and the place that made you stop.</p>
         </div>
 
         <form className="upload-form" onSubmit={handleSubmit}>
@@ -338,38 +528,78 @@ export function UploadForm() {
           </div>
 
           <div className="photo-field">
-            <span>Photo</span>
+            <span>Photo or video</span>
             <input
               ref={fileInputRef}
-              accept={PHOTO_ACCEPT}
-              aria-invalid={fieldErrors.photo ? true : undefined}
-              aria-describedby={fieldErrors.photo ? "photo-error" : undefined}
+              accept={MEDIA_ACCEPT}
+              aria-label="Choose a photo or video"
+              aria-invalid={fieldErrors.media ? true : undefined}
+              aria-describedby={fieldErrors.media ? "media-error" : undefined}
               className="photo-input"
-              id="viewpoint-photo"
-              name="photo"
-              onChange={handlePhoto}
+              disabled={submitting || readingMedia || requestingCamera || recording}
+              id="viewpoint-media"
+              name="media"
+              onChange={handleMediaChange}
               type="file"
             />
-            <label className={preview ? "photo-preview" : "photo-drop"} htmlFor="viewpoint-photo">
-              {preview ? (
-                <>
-                  {/* The preview is intentionally local and revoked when replaced/unmounted. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+            {preview ? (
+              <div className={`photo-preview${mediaKind === "video" ? " video-preview" : ""}`}>
+                {mediaKind === "video" ? (
+                  <video
+                    aria-label="Selected video preview"
+                    controls
+                    playsInline
+                    src={preview}
+                  />
+                ) : (
+                  // The preview is intentionally local and revoked when replaced/unmounted.
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img alt="Selected viewpoint preview" src={preview} />
-                  <span>Change photo</span>
-                </>
-              ) : (
-                <>
-                  <ImagePlus size={26} aria-hidden="true" />
-                  <strong>{readingPhoto ? "Reading photo…" : "Choose a photo"}</strong>
-                  <span>{readingPhoto ? "Checking the image" : "PNG, JPG, or WEBP · up to 10 MB"}</span>
-                </>
-              )}
-            </label>
-            {/* Not inside a <label>, and photo errors appear after an async
+                )}
+                <label className="media-change" htmlFor="viewpoint-media">
+                  Change media
+                </label>
+              </div>
+            ) : (
+              <label className="photo-drop" htmlFor="viewpoint-media">
+                <ImagePlus size={26} aria-hidden="true" />
+                <strong>{readingMedia ? "Checking media…" : "Choose a photo or video"}</strong>
+                <span>
+                  {readingMedia
+                    ? "Checking the file"
+                    : "Photos: PNG, JPG, WEBP up to 10 MB · Videos: MP4, WebM up to 50 MB"}
+                </span>
+              </label>
+            )}
+            <div className="record-controls">
+              <button
+                aria-pressed={recording}
+                className="record-button"
+                disabled={submitting || readingMedia || requestingCamera}
+                onClick={recording ? stopRecording : startRecording}
+                type="button"
+              >
+                {recording ? (
+                  <Square size={15} aria-hidden="true" />
+                ) : (
+                  <Video size={16} aria-hidden="true" />
+                )}
+                <span>
+                  {requestingCamera
+                    ? "Requesting camera…"
+                    : recording
+                      ? "Stop recording"
+                      : "Record a video"}
+                </span>
+              </button>
+              <p className="upload-hint">
+                In-app videos are silent and stop automatically after 10 seconds.
+              </p>
+            </div>
+            {/* Not inside a <label>, and media errors appear after an async
                 file read without moving focus, so this one announces itself. */}
-            {fieldErrors.photo && (
-              <p className="form-error" id="photo-error" role="alert">{fieldErrors.photo}</p>
+            {fieldErrors.media && (
+              <p className="form-error" id="media-error" role="alert">{fieldErrors.media}</p>
             )}
           </div>
 
@@ -423,7 +653,7 @@ export function UploadForm() {
           </fieldset>
 
           <label className="field">
-            <span>Date and time taken (optional)</span>
+            <span>Date and time {mediaKind === "video" ? "recorded" : "taken"} (optional)</span>
             <Input
               name="capturedAt"
               type="datetime-local"
@@ -437,7 +667,11 @@ export function UploadForm() {
 
           {error && <p className="form-error" role="alert">{error}</p>}
 
-          <Button className="upload-submit" disabled={submitting || readingPhoto} type="submit">
+          <Button
+            className="upload-submit"
+            disabled={submitting || readingMedia || requestingCamera || recording}
+            type="submit"
+          >
             {submitting ? (
               <>
                 <LoaderCircle className="spinner" size={17} aria-hidden="true" />
