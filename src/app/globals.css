@@ -1226,6 +1226,121 @@ a {
   cursor: not-allowed;
 }
 
+.near-me-panel {
+  position: absolute;
+  z-index: 4;
+  top: 91px;
+  right: 76px;
+  width: 290px;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+}
+
+.near-me-panel form,
+.near-me-panel label {
+  display: grid;
+  gap: 6px;
+}
+
+.near-me-panel form {
+  gap: 12px;
+}
+
+.near-me-heading,
+.near-me-radius > span,
+.near-me-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.near-me-heading h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.near-me-locate {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+  border: 1px solid #dfe5dc;
+  border-radius: 4px;
+  background: white;
+  color: var(--green);
+  cursor: pointer;
+}
+
+.near-me-coordinates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.near-me-coordinates input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid #dde2da;
+  border-radius: 4px;
+  /* 16px stops iOS from zooming the page on focus. */
+  font-size: 16px;
+}
+
+.near-me-radius input {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--green);
+}
+
+.near-me-summary {
+  margin-top: 12px;
+}
+
+.near-me-summary p {
+  flex: 1;
+  margin: 0;
+}
+
+.near-me-summary button,
+.near-me-clear {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.near-me-mobile,
+.near-me-show {
+  display: none;
+}
+
+.you-are-here {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 0 0 6px rgb(37 99 235 / 25%);
+}
+
 @media (max-width: 900px) {
   .login-shell {
     grid-template-columns: minmax(300px, 0.8fr) minmax(400px, 1.2fr);
@@ -1459,6 +1574,24 @@ a {
   .filter-popover {
     top: 75px;
     right: 12px;
+  }
+
+  .near-me-panel {
+    top: 75px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100% - 87px);
+  }
+
+  .map-tools > .near-me-mobile {
+    display: grid;
+    width: 44px;
+    height: 44px;
+  }
+
+  .near-me-summary .near-me-show {
+    display: inline;
   }
 }
 
