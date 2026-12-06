@@ -10,6 +10,7 @@ import {
   RADIUS_MAX_MILES,
   RADIUS_MIN_MILES,
   type Coordinates,
+  geolocationErrorMessage,
 } from "@/features/map/near-me";
 
 type NearMePanelProps = {
@@ -65,22 +66,22 @@ export function NearMePanel({
       ({ coords }) => {
         if (request !== requestRef.current) return;
         setLocating(false);
-        const found = {
-          latitude: Number(coords.latitude.toFixed(6)),
-          longitude: Number(coords.longitude.toFixed(6)),
-        };
-        setLatitude(String(found.latitude));
-        setLongitude(String(found.longitude));
-        onSearch(found);
+        const parsed = parseCoordinates(
+          coords.latitude.toFixed(6),
+          coords.longitude.toFixed(6),
+        );
+        if (!parsed.ok) {
+          setError("Your browser returned an invalid location. Enter coordinates instead.");
+          return;
+        }
+        setLatitude(String(parsed.value.latitude));
+        setLongitude(String(parsed.value.longitude));
+        onSearch(parsed.value);
       },
       (failure) => {
         if (request !== requestRef.current) return;
         setLocating(false);
-        setError(
-          failure.code === failure.PERMISSION_DENIED
-            ? "Location permission is required to use your location. Allow it, or enter coordinates."
-            : "Couldn't get your location. Try again, or enter coordinates.",
-        );
+        setError(geolocationErrorMessage(failure.code));
       },
       { timeout: 10_000, maximumAge: 60_000 },
     );
@@ -107,7 +108,14 @@ export function NearMePanel({
         </button>
       </div>
 
-      <button className="near-me-locate" disabled={locating} onClick={useMyLocation} type="button">
+      <button
+        aria-busy={locating}
+        aria-live="polite"
+        className="near-me-locate"
+        disabled={locating}
+        onClick={useMyLocation}
+        type="button"
+      >
         <LocateFixed aria-hidden="true" size={15} />
         {locating ? "Finding you…" : "Use my location"}
       </button>

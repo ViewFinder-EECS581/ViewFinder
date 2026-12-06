@@ -68,3 +68,16 @@ import {
   export function formatMiles(miles: number): string {
     return miles < 0.1 ? "<0.1 mi" : `${miles.toFixed(1)} mi`;
   }
+
+  export function geolocationErrorMessage(code: number): string {
+    switch (code) {
+      case 1:
+        return "Location permission is required to use your location. Allow it in your browser settings, or enter coordinates.";
+      case 2:
+        return "Your device couldn't determine your location. Check its location services, or enter coordinates.";
+      case 3:
+        return "The location request timed out. Try again, or enter coordinates.";
+      default:
+        return "Couldn't get your location. Try again, or enter coordinates.";
+    }
+  }

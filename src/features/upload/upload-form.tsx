@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,8 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isSignedIn, subscribeToAuthSession } from "@/lib/auth-session";
-import { saveSubmittedViewpoint } from "@/lib/viewpoint-store";
+import { useAuthSession } from "@/lib/auth-session";
 import {
   MAX_VIDEO_BYTES,
   MEDIA_ACCEPT,
@@ -32,7 +31,6 @@ import {
   type ViewpointFieldErrors,
 } from "@/lib/validation/viewpoint";
 
-const subscribeToNothing = () => () => {};
 const MAX_RECORDING_DURATION_MS = 10_000;
 const RECORDING_MIME_TYPES = [
   "video/mp4;codecs=avc1.42E01E",
@@ -102,6 +100,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 
 export function UploadForm() {
   const router = useRouter();
+  const auth = useAuthSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRequest = useRef(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -112,16 +111,6 @@ export function UploadForm() {
   const recordingTooLargeRef = useRef(false);
   const recordingFailedRef = useRef(false);
   const mountedRef = useRef(false);
-  const hydrated = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-  const signedIn = useSyncExternalStore(
-    subscribeToAuthSession,
-    isSignedIn,
-    () => false,
-  );
   const [media, setMedia] = useState<File | null>(null);
   const [mediaKind, setMediaKind] = useState<"photo" | "video">("photo");
   const [preview, setPreview] = useState("");
@@ -146,10 +135,10 @@ export function UploadForm() {
   });
 
   useEffect(() => {
-    if (hydrated && !signedIn) {
+    if (auth.status === "signed-out") {
       router.replace("/?next=/upload");
     }
-  }, [hydrated, router, signedIn]);
+  }, [auth.status, router]);
 
   useEffect(() => {
     return () => {
@@ -435,7 +424,7 @@ export function UploadForm() {
         return;
       }
       // Save what the server approved, not the client's own copy.
-      const { title, description: descriptionJson, descriptionText } = serverCheck.value;
+      const { title, description: descriptionJson } = serverCheck.value;
       const { latitude, longitude } = serverCheck.value;
 
       const uploadData = new FormData();
@@ -456,20 +445,27 @@ export function UploadForm() {
         throw new Error("The media upload did not return a public URL.");
       }
 
-      const id = `${title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")}-${Date.now()}`;
-      saveSubmittedViewpoint({
-        id,
-        name: title,
-        area: "Uploaded viewpoint",
-        latitude,
-        longitude,
-        note: descriptionText,
-        description: descriptionJson,
-        image: uploaded.publicUrl,
-        photoName: media.name,
-        ...(capturedAt ? { capturedAt } : {}),
+      const saveResponse = await fetch("/api/viewpoints", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: descriptionJson,
+          latitude,
+          longitude,
+          mediaPath: uploaded.path,
+          photoName: media.name,
+          capturedAt,
+        }),
       });
-      router.push(`/viewpoints/${id}`);
+      const saved = (await saveResponse.json()) as {
+        viewpoint?: { id: string };
+        error?: string;
+      };
+      if (!saveResponse.ok || !saved.viewpoint?.id) {
+        throw new Error(saved.error ?? "The viewpoint could not be saved.");
+      }
+      router.push(`/viewpoints/${saved.viewpoint.id}`);
     } catch (submitError) {
       setError(getFriendlyUploadError(submitError));
     } finally {
@@ -477,7 +473,14 @@ export function UploadForm() {
     }
   }
 
-  if (!hydrated || !signedIn) return null;
+  if (auth.status === "loading" || auth.status === "signed-out") return null;
+  if (auth.status === "error") {
+    return (
+      <main className="upload-shell">
+        <p className="form-error" role="alert">{auth.error}</p>
+      </main>
+    );
+  }
 
   return (
     <main className="upload-shell">

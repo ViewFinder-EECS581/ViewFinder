@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Compass,
@@ -20,8 +21,9 @@ import {
 } from "lucide-react";
 import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
+  fetchSubmittedViewpoints,
   getAllViewpoints,
-  subscribeToViewpoints,
+  type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
@@ -38,6 +40,8 @@ import {
   type Coordinates,
 } from "@/features/map/near-me";
 import { NearMePanel } from "@/features/map/near-me-panel";
+import { useAuthSession } from "@/lib/auth-session";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const initialMapView = {
   longitude: mockViewpoints[0].longitude,
@@ -49,11 +53,21 @@ const initialMapView = {
 
 export function DiscoveryMap() {
   const mapRef = useRef<MapRef>(null);
+  const router = useRouter();
+  const auth = useAuthSession();
   const [selected, setSelected] = useState<Viewpoint>(mockViewpoints[0]);
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [viewpoints, setViewpoints] = useState(getAllViewpoints);
+  const [submittedViewpoints, setSubmittedViewpoints] = useState<
+    SubmittedViewpoint[]
+  >([]);
+  const [viewpointLoadError, setViewpointLoadError] = useState("");
+  const [signOutError, setSignOutError] = useState("");
+  const viewpoints = useMemo(
+    () => getAllViewpoints(submittedViewpoints),
+    [submittedViewpoints],
+  );
   const [nearMeOpen, setNearMeOpen] = useState(false);
   const [origin, setOrigin] = useState<Coordinates | null>(null);
   const [radius, setRadius] = useState(RADIUS_DEFAULT_MILES);
@@ -69,7 +83,23 @@ export function DiscoveryMap() {
   const listToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    return subscribeToViewpoints(() => setViewpoints(getAllViewpoints()));
+    let active = true;
+    fetchSubmittedViewpoints()
+      .then((submitted) => {
+        if (active) setSubmittedViewpoints(submitted);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setViewpointLoadError(
+            error instanceof Error
+              ? error.message
+              : "Could not load shared viewpoints.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const dismissOnboarding = useCallback(() => {
@@ -136,6 +166,14 @@ export function DiscoveryMap() {
   const selectedIsVideo = activeSelection
     ? isVideoMediaUrl(activeSelection.image)
     : false;
+  const metadataName =
+    auth.status === "signed-in" ? auth.user.user_metadata.display_name : null;
+  const profileName =
+    typeof metadataName === "string" && metadataName.trim()
+      ? metadataName.trim()
+      : auth.status === "signed-in"
+        ? auth.user.email ?? "Account"
+        : "Sign in";
 
   function toggleNearMe() {
     setFiltersOpen(false);
@@ -172,6 +210,20 @@ export function DiscoveryMap() {
       duration: 900,
     });
     closeList();
+  }
+
+  async function handleSignOut() {
+    setSignOutError("");
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.signOut();
+      if (error) throw error;
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      setSignOutError(
+        error instanceof Error ? error.message : "Could not sign out.",
+      );
+    }
   }
 
   return (
@@ -282,14 +334,28 @@ export function DiscoveryMap() {
             <span>Filters</span>
           </button>
           <span className="topbar-divider" />
-          <Link
-            aria-label="Sign in or create an account"
-            className="profile-chip"
-            href="/"
-          >
-            <span className="profile-avatar">G</span>
-            <span>Sign in</span>
-          </Link>
+          {auth.status === "signed-in" ? (
+            <button
+              aria-label="Sign out"
+              className="profile-chip"
+              onClick={handleSignOut}
+              type="button"
+            >
+              <span className="profile-avatar">
+                {profileName.charAt(0).toUpperCase()}
+              </span>
+              <span>Sign out</span>
+            </button>
+          ) : (
+            <Link
+              aria-label="Sign in or create an account"
+              className="profile-chip"
+              href="/"
+            >
+              <span className="profile-avatar">G</span>
+              <span>Sign in</span>
+            </Link>
+          )}
         </div>
         <button
           aria-label="Places list"
@@ -410,6 +476,15 @@ export function DiscoveryMap() {
             "A few favorite places, shared by locals."
           )}
         </p>
+        {(viewpointLoadError ||
+          signOutError ||
+          (auth.status === "error" ? auth.error : "")) && (
+          <p className="form-error map-data-error" role="alert">
+            {viewpointLoadError ||
+              signOutError ||
+              (auth.status === "error" ? auth.error : "")}
+          </p>
+        )}
 
         <div className="place-list" aria-label="Nearby viewpoints">
           <p className="sr-only" role="status">

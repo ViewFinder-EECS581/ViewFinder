@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, MapPin, Navigation, UserRound } from "lucide-react";
 import {
-  findViewpoint,
-  getViewpointStoreServerSnapshot,
-  getViewpointStoreSnapshot,
-  subscribeToViewpoints,
+  fetchSubmittedViewpoint,
+  getMockViewpoint,
+  type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
+import type { Viewpoint } from "@/lib/mock-viewpoints";
 import { RichText } from "@/features/viewpoints/rich-text";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import {
@@ -119,19 +119,77 @@ function DetailNotFound() {
 }
 
 export function ViewpointDetail({ id }: { id: string }) {
-  // Submitted viewpoints live in browser storage, which the server cannot
-  // read. The server snapshot is `null` ("not read yet"), so a direct visit to
-  // /viewpoints/[id] shows a loading state instead of a false "not found",
-  // and hydration never disagrees with the server HTML.
-  const rawStore = useSyncExternalStore(
-    subscribeToViewpoints,
-    getViewpointStoreSnapshot,
-    getViewpointStoreServerSnapshot,
-  );
-  const viewpoint = findViewpoint(normalizeViewpointId(id), rawStore);
+  const normalizedId = normalizeViewpointId(id);
+  const [lookup, setLookup] = useState<{
+    id: string;
+    status: "loading" | "done" | "error";
+    viewpoint: Viewpoint | SubmittedViewpoint | null;
+    error?: string;
+  }>(() => {
+    const mock = getMockViewpoint(normalizedId);
+    return {
+      id: normalizedId,
+      status: mock ? "done" : "loading",
+      viewpoint: mock ?? null,
+    };
+  });
+  const mockViewpoint = getMockViewpoint(normalizedId);
+
+  useEffect(() => {
+    let active = true;
+    if (mockViewpoint) return;
+    fetchSubmittedViewpoint(normalizedId)
+      .then((submitted) => {
+        if (active) {
+          setLookup({
+            id: normalizedId,
+            status: "done",
+            viewpoint: submitted ?? null,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLookup({
+            id: normalizedId,
+            status: "error",
+            viewpoint: null,
+            error:
+              error instanceof Error
+                ? error.message
+                : "Could not load this viewpoint.",
+          });
+        }
+      })
+
+    return () => {
+      active = false;
+    };
+  }, [mockViewpoint, normalizedId]);
+
+  const lookupMatchesId = lookup.id === normalizedId;
+  const viewpoint = mockViewpoint ??
+    (lookupMatchesId ? lookup.viewpoint : null);
+  const loading =
+    !mockViewpoint &&
+    (!lookupMatchesId || lookup.status === "loading");
+  const loadError =
+    lookupMatchesId && lookup.status === "error" ? lookup.error : "";
+
+  if (loading) return <DetailLoading />;
+
+  if (loadError) {
+    return (
+      <main className="detail-shell detail-not-found">
+        <p className="eyebrow">Couldn&apos;t load this place</p>
+        <h1>{loadError}</h1>
+        <Link className="detail-back-link" href="/map">Back to the map</Link>
+      </main>
+    );
+  }
 
   if (!viewpoint) {
-    return rawStore === null ? <DetailLoading /> : <DetailNotFound />;
+    return <DetailNotFound />;
   }
 
   const creator = getCreatorName(viewpoint);
