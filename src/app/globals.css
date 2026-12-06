@@ -132,31 +132,12 @@ a {
 .login-shell {
   display: grid;
   min-height: 100svh;
-  grid-template-columns: minmax(340px, 0.93fr) minmax(520px, 1.07fr);
-  background: var(--white);
-}
-
-.login-aside {
-  position: relative;
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: clamp(32px, 5vw, 72px);
-  background:
-    linear-gradient(180deg, rgb(29 44 36 / 16%) 0%, rgb(25 37 31 / 68%) 100%),
-    url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1500&q=88")
-      center 52% / cover;
-  color: var(--white);
-}
-
-.login-aside::before {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, rgb(255 255 255 / 5%), transparent 48%);
-  content: "";
-  pointer-events: none;
+  place-items: center;
+  padding: 32px 20px;
+  background-color: var(--paper);
+  background-image: url("/landing-contours.svg");
+  background-position: center;
+  background-size: cover;
 }
 
 .wordmark {
@@ -172,7 +153,6 @@ a {
 }
 
 .brand-mark {
-  position: relative;
   display: grid;
   width: 25px;
   height: 25px;
@@ -181,42 +161,8 @@ a {
   border-radius: 50%;
 }
 
-.brand-mark::before,
-.brand-mark::after,
-.brand-mark span {
-  position: absolute;
+.brand-mark svg {
   display: block;
-  content: "";
-}
-
-.brand-mark::before {
-  width: 11px;
-  height: 1px;
-  background: currentcolor;
-  transform: rotate(-42deg);
-}
-
-.brand-mark::after {
-  width: 1px;
-  height: 11px;
-  background: currentcolor;
-  transform: rotate(-42deg);
-}
-
-.brand-mark span {
-  top: 4px;
-  right: 3px;
-  width: 5px;
-  height: 5px;
-  border: 1px solid currentcolor;
-  border-radius: 50%;
-}
-
-.login-story {
-  position: relative;
-  z-index: 1;
-  max-width: 580px;
-  margin-top: 40px;
 }
 
 .eyebrow {
@@ -229,88 +175,22 @@ a {
   text-transform: uppercase;
 }
 
-.login-story .eyebrow {
-  color: rgb(255 255 255 / 72%);
-}
-
-.login-story h1 {
-  margin: 22px 0 17px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(40px, 5.2vw, 72px);
-  font-weight: 400;
-  letter-spacing: -2.6px;
-  line-height: 1.07;
-}
-
-.login-story h1 em {
-  color: #d6e0d1;
-  font-weight: 400;
-}
-
-.story-copy {
-  max-width: 320px;
-  margin: 0;
-  color: rgb(255 255 255 / 80%);
-  font-size: 14px;
-  line-height: 1.8;
-}
-
-.aside-bottom {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  color: rgb(255 255 255 / 80%);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.aside-bottom p {
-  margin: 0;
-}
-
-.avatar-stack {
-  display: flex;
-  padding-left: 2px;
-}
-
-.avatar-stack span {
-  display: grid;
-  width: 27px;
-  height: 27px;
-  margin-left: -3px;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 56%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 16%);
-  color: var(--white);
-  font-size: 10px;
-}
-
-.aside-coordinate {
-  margin-left: auto;
-  color: rgb(255 255 255 / 60%);
-  font-size: 9px;
-  letter-spacing: 1.2px;
-}
-
 .login-main {
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px clamp(36px, 8vw, 120px) 25px;
-}
-
-.login-mobile-brand {
-  display: none;
+  width: min(100%, 470px);
 }
 
 .login-card {
-  width: min(100%, 410px);
-  margin: auto;
+  width: 100%;
+  padding: clamp(26px, 6vw, 40px);
+  border: 1px solid rgb(53 93 74 / 16%);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 24px 80px rgb(32 37 32 / 16%);
+}
+
+.login-card > .wordmark {
+  margin-bottom: 34px;
+  color: var(--green);
 }
 
 .login-heading {
@@ -478,6 +358,59 @@ a {
   color: var(--green-dark);
 }
 
+@media (max-height: 700px) {
+  .login-shell {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .login-card {
+    padding: 24px;
+  }
+
+  .login-card > .wordmark {
+    margin-bottom: 18px;
+  }
+
+  .login-heading {
+    margin-bottom: 20px;
+  }
+
+  .login-heading h2 {
+    margin: 8px 0 6px;
+    font-size: 32px;
+  }
+
+  .auth-tabs {
+    height: 40px;
+  }
+
+  .auth-form {
+    gap: 12px;
+    padding-top: 14px;
+  }
+
+  .field {
+    gap: 6px;
+  }
+
+  .field input {
+    height: 42px;
+  }
+
+  .primary-button {
+    min-height: 44px;
+  }
+
+  .login-divider {
+    margin: 14px 0 8px;
+  }
+
+  .text-button {
+    padding: 8px;
+  }
+}
+
 .application-shell {
   min-height: 100svh;
 }
@@ -522,15 +455,6 @@ a {
 
 .scaffold-welcome > p:last-child {
   color: var(--muted);
-}
-
-.login-footer {
-  display: flex;
-  width: min(100%, 410px);
-  justify-content: space-between;
-  color: #a0a59e;
-  font-size: 9px;
-  letter-spacing: 0.2px;
 }
 
 .discovery-shell {
@@ -1342,23 +1266,6 @@ a {
 }
 
 @media (max-width: 900px) {
-  .login-shell {
-    grid-template-columns: minmax(300px, 0.8fr) minmax(400px, 1.2fr);
-  }
-
-  .login-aside {
-    padding: 36px;
-  }
-
-  .login-story h1 {
-    font-size: clamp(42px, 6vw, 60px);
-  }
-
-  .login-main {
-    padding-right: 40px;
-    padding-left: 40px;
-  }
-
   .place-panel {
     width: 290px;
   }
@@ -1396,45 +1303,8 @@ a {
     height: 36px;
   }
 
-  .login-shell {
-    min-height: 100svh;
-    grid-template-columns: 1fr;
-  }
-
-  .login-aside {
-    display: none;
-  }
-
-  .login-main {
-    min-height: 100svh;
-    justify-content: flex-start;
-    padding: 24px 24px 20px;
-  }
-
-  .login-mobile-brand {
-    display: block;
-    width: min(100%, 410px);
-    margin-bottom: 45px;
-  }
-
-  .login-mobile-brand .wordmark {
-    color: var(--ink);
-  }
-
-  .login-mobile-brand .brand-mark {
-    color: var(--green);
-  }
-
-  .login-card {
-    margin: auto;
-  }
-
   .login-heading h2 {
     font-size: 32px;
-  }
-
-  .login-footer {
-    margin-top: 40px;
   }
 
   .discovery-shell {
@@ -1596,9 +1466,58 @@ a {
 }
 
 @media (max-width: 390px) {
-  .login-main {
-    padding-right: 19px;
-    padding-left: 19px;
+  .login-card {
+    padding: 20px;
+  }
+
+  .login-card > .wordmark {
+    margin-bottom: 14px;
+  }
+
+  .login-heading {
+    margin-bottom: 14px;
+  }
+
+  .login-heading h2 {
+    font-size: 26px;
+  }
+
+  .login-heading > p:last-child {
+    font-size: 12px;
+  }
+
+  .auth-tabs {
+    height: 38px;
+  }
+
+  .auth-form {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .field {
+    gap: 4px;
+  }
+
+  .field input {
+    height: 38px;
+  }
+
+  .primary-button {
+    min-height: 40px;
+  }
+
+  .preview-notice {
+    margin-top: 8px;
+    font-size: 9px;
+  }
+
+  .login-divider {
+    margin: 10px 0 4px;
+  }
+
+  .text-button {
+    padding: 6px;
   }
 
   .map-wordmark > span:last-child {
@@ -1788,10 +1707,10 @@ a {
   color: #687167;
   text-align: center;
 }
+
 .photo-drop {
   cursor: pointer;
 }
-
 
 .photo-drop strong {
   color: var(--ink);

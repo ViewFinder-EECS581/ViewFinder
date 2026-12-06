@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signIn } from "@/lib/auth-session";
@@ -21,53 +22,15 @@ export function LoginScreen() {
 
   return (
     <main className="login-shell">
-      <aside className="login-aside" aria-label="ViewFinder introduction">
-        <Link className="wordmark" href="/" aria-label="ViewFinder home">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-          </span>
-          <span>viewfinder</span>
-        </Link>
-
-        <div className="login-story">
-          <p className="eyebrow">A little more outside</p>
-          <h1>
-            Find a place
-            <br />
-            to <em>feel somewhere.</em>
-          </h1>
-          <p className="story-copy">
-            Quiet corners, open skies, and the views worth taking the long way
-            for.
-          </p>
-        </div>
-
-        <div className="aside-bottom">
-          <div className="avatar-stack" aria-hidden="true">
-            <span>J</span>
-            <span>M</span>
-            <span>A</span>
-          </div>
-          <p>
-            Made for the places
-            <br />
-            you want to remember.
-          </p>
-          <span className="aside-coordinate">38°56&apos;59&quot;N</span>
-        </div>
-      </aside>
-
-      <section className="login-main">
-        <header className="login-mobile-brand">
+      <section className="login-main" aria-label="Account access">
+        <div className="login-card">
           <Link className="wordmark" href="/" aria-label="ViewFinder home">
             <span className="brand-mark" aria-hidden="true">
-              <span />
+              <MapPin size={15} strokeWidth={1.7} />
             </span>
             <span>viewfinder</span>
           </Link>
-        </header>
 
-        <div className="login-card">
           <div className="login-heading">
             <span className="eyebrow">Welcome to ViewFinder</span>
             <h2>
@@ -160,11 +123,6 @@ export function LoginScreen() {
             Explore the map first <span aria-hidden="true">→</span>
           </button>
         </div>
-
-        <footer className="login-footer">
-          <span>© 2026 ViewFinder</span>
-          <span>For the love of getting lost.</span>
-        </footer>
       </section>
     </main>
   );
