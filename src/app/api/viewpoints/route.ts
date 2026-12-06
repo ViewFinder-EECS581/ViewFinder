@@ -1,8 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  validateViewpointInput,
-  type ViewpointFieldErrors,
-} from "@/lib/validation/viewpoint";
+import { validateViewpointInput } from "@/lib/validation/viewpoint";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -14,23 +12,33 @@ type StoredViewpoint = {
   latitude: number;
   longitude: number;
   description: unknown;
-  description_text: string;
-  image_url: string;
-  media_path: string;
+  description_text: string | null;
+  image_url: string | null;
+  media_path: string | null;
   photo_name: string;
   creator: string | null;
   captured_at: string | null;
 };
 
-function toViewpoint(record: StoredViewpoint) {
+function toViewpoint(
+  record: StoredViewpoint,
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+) {
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const image =
+    record.image_url?.startsWith("http")
+      ? record.image_url
+      : record.media_path
+        ? supabase.storage.from(bucket).getPublicUrl(record.media_path).data.publicUrl
+        : "";
   return {
     id: record.id,
     name: record.title,
     area: record.area,
     latitude: record.latitude,
     longitude: record.longitude,
-    note: record.description_text,
-    image: record.image_url,
+    note: record.description_text ?? "",
+    image,
     creator: record.creator ?? undefined,
     capturedAt: record.captured_at ?? undefined,
     description: record.description,
@@ -64,7 +72,9 @@ export async function GET(request: Request) {
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
-      return Response.json({ viewpoint: data ? toViewpoint(data as StoredViewpoint) : null });
+      return Response.json({
+        viewpoint: data ? toViewpoint(data as StoredViewpoint, supabase) : null,
+      });
     }
 
     const { data, error } = await supabase
@@ -75,7 +85,7 @@ export async function GET(request: Request) {
     if (error) throw error;
     return Response.json({
       viewpoints: (data ?? []).map((record) =>
-        toViewpoint(record as StoredViewpoint),
+        toViewpoint(record as StoredViewpoint, supabase),
       ),
     });
   } catch (error) {
@@ -137,7 +147,7 @@ export async function POST(request: Request) {
   const validation = validateViewpointInput(body);
   if (!validation.ok) {
     return Response.json(
-      { error: "Fix the highlighted fields.", fieldErrors: validation.fieldErrors as ViewpointFieldErrors },
+      { error: "Fix the highlighted fields.", fieldErrors: validation.fieldErrors },
       { status: 422 },
     );
   }
@@ -174,6 +184,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabase
     .from("viewpoints")
     .insert({
+      id: randomUUID(),
       user_id: user.id,
       title: validation.value.title,
       area: "Uploaded viewpoint",
@@ -209,7 +220,7 @@ export async function POST(request: Request) {
   }
 
   return Response.json(
-    { viewpoint: toViewpoint(data as StoredViewpoint) },
+    { viewpoint: toViewpoint(data as StoredViewpoint, supabase) },
     { status: 201 },
   );
 }
