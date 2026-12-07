@@ -26,7 +26,6 @@ import {
   lightingAstronomyCategories,
   type LightingAstronomyCategory,
 } from "@/lib/mock-viewpoints";
-import { saveSubmittedViewpoint } from "@/lib/viewpoint-store";
 import { suggestLightingAstronomyCategories } from "@/features/map/lighting-astronomy-filter";
 import {
   MAX_VIDEO_BYTES,
@@ -332,14 +331,6 @@ export function UploadForm() {
       return;
     }
 
-    const data = new FormData(event.currentTarget);
-    const title = String(data.get("title") ?? "").trim();
-    const descriptionJson = sanitizeRichTextJson(description);
-    const submittedDescriptionText = richTextText(descriptionJson);
-    const latitude = Number(data.get("latitude"));
-    const longitude = Number(data.get("longitude"));
-    if (!title || !submittedDescriptionText) {
-      setError("Add a title and description.");
     if (typeof MediaRecorder === "undefined") {
       setError("Video recording is not supported in this browser.");
       return;
