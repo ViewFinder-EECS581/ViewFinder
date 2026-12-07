@@ -1124,7 +1124,7 @@ a {
   z-index: 4;
   top: 91px;
   right: 115px;
-  width: 270px;
+  width: min(340px, calc(100vw - 24px));
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -1162,6 +1162,36 @@ a {
 
 .filter-options button:hover {
   border-color: #b6c8b7;
+}
+
+.filter-options button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--sage);
+  color: var(--green-dark);
+}
+
+.filter-coming-soon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.filter-coming-soon > span {
+  width: 100%;
+  color: #879084;
+  font-size: 10px;
+}
+
+.filter-coming-soon button {
+  padding: 6px 8px;
+  border: 1px solid #e3e8e0;
+  border-radius: 3px;
+  background: #f8faf6;
+  color: #879084;
+  cursor: not-allowed;
+  font-size: 10px;
 }
 
 .filter-options button:disabled {
@@ -1739,6 +1769,53 @@ a {
 
 .rich-text-editor-content p:last-child {
   margin-bottom: 0;
+}
+
+.lighting-astronomy-fields {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.lighting-astronomy-fields legend {
+  padding: 0 5px;
+  color: #596158;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.lighting-astronomy-fields > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lighting-astronomy-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.lighting-astronomy-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #596158;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.lighting-astronomy-options input {
+  accent-color: var(--green);
+}
+
+.lighting-astronomy-options small {
+  color: var(--green);
+  font-size: 9px;
 }
 
 .photo-field {

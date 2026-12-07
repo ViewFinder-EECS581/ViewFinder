@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,7 +26,12 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
+import {
+  lightingAstronomyCategories,
+  mockViewpoints,
+  type LightingAstronomyCategory,
+  type Viewpoint,
+} from "@/lib/mock-viewpoints";
 import {
   fetchSubmittedViewpoints,
   getAllViewpoints,
@@ -33,6 +45,7 @@ import {
   rememberOnboardingDismissal,
   subscribeToOnboarding,
 } from "@/features/map/onboarding";
+import { filterViewpointsByLightingAstronomy } from "@/features/map/lighting-astronomy-filter";
 import {
   findNearby,
   formatMiles,
@@ -59,6 +72,9 @@ export function DiscoveryMap() {
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<
+    LightingAstronomyCategory[]
+  >([]);
   const [submittedViewpoints, setSubmittedViewpoints] = useState<
     SubmittedViewpoint[]
   >([]);
@@ -142,14 +158,26 @@ export function DiscoveryMap() {
     };
   }, [dismissOnboarding, onboardingOpen]);
 
+  const categoryFilteredViewpoints = useMemo(
+    () => filterViewpointsByLightingAstronomy(viewpoints, selectedCategories),
+    [selectedCategories, viewpoints],
+  );
   // Search and any attribute filters belong here, before the radius is applied.
   const filteredViewpoints = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return viewpoints;
-    return viewpoints.filter((viewpoint) =>
-      `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
+    return categoryFilteredViewpoints.filter(
+      (viewpoint) =>
+        !query ||
+        `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
-  }, [search, viewpoints]);
+  }, [categoryFilteredViewpoints, search]);
+  function toggleCategory(category: LightingAstronomyCategory) {
+    setSelectedCategories((current) =>
+      current.includes(category)
+        ? current.filter((selectedCategory) => selectedCategory !== category)
+        : [...current, category],
+    );
+  }
   const nearbyViewpoints = useMemo(
     () => (origin ? findNearby(filteredViewpoints, origin, radius) : null),
     [filteredViewpoints, origin, radius],
@@ -157,12 +185,11 @@ export function DiscoveryMap() {
   const visibleViewpoints: (Viewpoint & { distanceMiles?: number })[] =
     nearbyViewpoints ?? filteredViewpoints;
   // While Near Me is active, the map shows exactly what the list shows.
-  const mapViewpoints = nearbyViewpoints ?? viewpoints;
+  const mapViewpoints = nearbyViewpoints ?? filteredViewpoints;
   // Never leave the card on a place that Near Me has excluded.
-  const activeSelection: Viewpoint | undefined = nearbyViewpoints
-    ? (nearbyViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
-      nearbyViewpoints[0])
-    : selected;
+  const activeSelection: Viewpoint | undefined =
+    visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
+    visibleViewpoints[0];
   const selectedIsVideo = activeSelection
     ? isVideoMediaUrl(activeSelection.image)
     : false;
@@ -422,18 +449,28 @@ export function DiscoveryMap() {
       {filtersOpen && (
         <div className="filter-popover">
           <div>
-            <strong>Find your kind of view</strong>
-            <p>These filters are a preview for now.</p>
+            <strong>Lighting &amp; astronomy</strong>
+            <p>Find places for the light or event you want to see.</p>
           </div>
           <div className="filter-options">
+            {lightingAstronomyCategories.map((category) => (
+              <button
+                aria-pressed={selectedCategories.includes(category.value)}
+                key={category.value}
+                onClick={() => toggleCategory(category.value)}
+                type="button"
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+          <div className="filter-coming-soon">
+            <span>More categories coming soon</span>
             <button disabled type="button">
               Water
             </button>
             <button disabled type="button">
               Forest
-            </button>
-            <button disabled type="button">
-              City lights
             </button>
           </div>
         </div>
@@ -502,9 +539,17 @@ export function DiscoveryMap() {
                     : `No places within ${radius} miles.`}
               </p>
               {search.trim() ? (
-                <button type="button" onClick={() => setSearch("")}>
-                  Clear search
-                </button>
+                <>
+                  <button type="button" onClick={() => setSearch("")}>
+                    Clear search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategories([])}
+                  >
+                    Clear filters
+                  </button>
+                </>
               ) : (
                 <button type="button" onClick={() => setOrigin(null)}>
                   Clear Near Me

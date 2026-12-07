@@ -1,6 +1,13 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,6 +22,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthSession } from "@/lib/auth-session";
 import {
+  lightingAstronomyCategories,
+  type LightingAstronomyCategory,
+} from "@/lib/mock-viewpoints";
+import { suggestLightingAstronomyCategories } from "@/features/map/lighting-astronomy-filter";
+import {
   MAX_VIDEO_BYTES,
   MEDIA_ACCEPT,
   getFriendlyUploadError,
@@ -23,6 +35,10 @@ import {
 } from "@/features/upload/upload-service";
 import { extractPhotoMetadata, type PhotoMetadata } from "@/features/upload/exif";
 import { RichTextEditor, type JSONContent } from "@/features/upload/rich-text-editor";
+import {
+  richTextText,
+  sanitizeRichTextJson,
+} from "@/features/viewpoints/rich-text";
 import {
   TITLE_MAX_LENGTH,
   validateViewpointInput,
@@ -133,6 +149,27 @@ export function UploadForm() {
     type: "doc",
     content: [{ type: "paragraph" }],
   });
+  const descriptionText = useMemo(
+    () => richTextText(description),
+    [description],
+  );
+  const suggestedCategories = useMemo(
+    () => suggestLightingAstronomyCategories(descriptionText),
+    [descriptionText],
+  );
+  const [categoryOverrides, setCategoryOverrides] = useState<
+    Partial<Record<LightingAstronomyCategory, boolean>>
+  >({});
+  const selectedCategories = useMemo(
+    () =>
+      lightingAstronomyCategories
+        .filter(
+          ({ value }) =>
+            categoryOverrides[value] ?? suggestedCategories.includes(value),
+        )
+        .map(({ value }) => value),
+    [categoryOverrides, suggestedCategories],
+  );
 
   useEffect(() => {
     if (auth.status === "signed-out") {
@@ -296,6 +333,7 @@ export function UploadForm() {
       setError("Camera recording is not available in this browser.");
       return;
     }
+
     if (typeof MediaRecorder === "undefined") {
       setError("Video recording is not supported in this browser.");
       return;
@@ -456,6 +494,7 @@ export function UploadForm() {
           mediaPath: uploaded.path,
           photoName: media.name,
           capturedAt,
+          lightingAstronomy: selectedCategories,
         }),
       });
       const saved = (await saveResponse.json()) as {
@@ -529,6 +568,39 @@ export function UploadForm() {
             />
             <FieldError id="description-error" message={fieldErrors.description} />
           </div>
+
+          <fieldset className="lighting-astronomy-fields">
+            <legend>Lighting &amp; astronomy</legend>
+            <p>
+              Tags are suggested from your description. Review or change them
+              before publishing.
+            </p>
+            <div className="lighting-astronomy-options">
+              {lightingAstronomyCategories.map((category) => {
+                const checked =
+                  categoryOverrides[category.value] ??
+                  suggestedCategories.includes(category.value);
+                return (
+                  <label key={category.value}>
+                    <input
+                      checked={checked}
+                      onChange={() =>
+                        setCategoryOverrides((current) => ({
+                          ...current,
+                          [category.value]: !checked,
+                        }))
+                      }
+                      type="checkbox"
+                    />
+                    <span>{category.label}</span>
+                    {suggestedCategories.includes(category.value) && (
+                      <small>Suggested</small>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <div className="photo-field">
             <span>Photo or video</span>

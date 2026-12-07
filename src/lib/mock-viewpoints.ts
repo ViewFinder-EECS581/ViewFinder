@@ -1,3 +1,15 @@
+export const lightingAstronomyCategories = [
+  { value: "sunrise", label: "Sunrise & dawn" },
+  { value: "sunset", label: "Sunset & golden hour" },
+  { value: "moonrise", label: "Moonrise & moonset" },
+  { value: "dark-sky", label: "Dark-sky viewing" },
+  { value: "seasonal-events", label: "Seasonal astronomy" },
+  { value: "city-lights", label: "City lights" },
+] as const;
+
+export type LightingAstronomyCategory =
+  (typeof lightingAstronomyCategories)[number]["value"];
+
 export type Viewpoint = {
   id: string;
   name: string;
@@ -6,6 +18,7 @@ export type Viewpoint = {
   longitude: number;
   note: string;
   image: string;
+  lightingAstronomy?: LightingAstronomyCategory[];
   creator?: string;
   capturedAt?: string;
   tags?: string[];
@@ -21,6 +34,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A slow stroll past the heart of downtown.",
     image:
       "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["city-lights"],
     tags: ["city lights"],
   },
   {
@@ -32,6 +46,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A riverside pause beneath the open Kansas sky.",
     image:
       "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "moonrise", "seasonal-events"],
     tags: ["water"],
   },
   {
@@ -43,6 +58,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A calm pocket of water on the hilltop campus.",
     image:
       "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "moonrise"],
     tags: ["water"],
   },
   {
@@ -54,6 +70,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A quiet trail through prairie and woodland.",
     image:
       "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "dark-sky", "seasonal-events"],
     tags: ["forest"],
   },
   {
@@ -65,6 +82,13 @@ export const mockViewpoints: Viewpoint[] = [
     note: "Big-sky shoreline a short drive west of town.",
     image:
       "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: [
+      "sunrise",
+      "sunset",
+      "moonrise",
+      "dark-sky",
+      "seasonal-events",
+    ],
     tags: ["water"],
   },
 ];
