@@ -743,3 +743,4 @@ export function DiscoveryMap() {
     </main>
   );
 }
+}
