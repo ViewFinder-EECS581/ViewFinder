@@ -32,8 +32,7 @@ import {
   type LightingAstronomyCategory,
   type Viewpoint,
 } from "@/lib/mock-viewpoints";
-import { getAllViewpoints, subscribeToViewpoints } from "@/lib/viewpoint-store";
-import{ 
+import {
   fetchSubmittedViewpoints,
   getAllViewpoints,
   type SubmittedViewpoint,
@@ -172,19 +171,13 @@ export function DiscoveryMap() {
         `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
   }, [categoryFilteredViewpoints, search]);
-  const activeSelection =
-    categoryFilteredViewpoints.find(
-      (viewpoint) => viewpoint.id === selected.id,
-    ) ??
-    categoryFilteredViewpoints[0] ??
-    selected;
-
   function toggleCategory(category: LightingAstronomyCategory) {
     setSelectedCategories((current) =>
       current.includes(category)
         ? current.filter((selectedCategory) => selectedCategory !== category)
         : [...current, category],
     );
+  }
   const nearbyViewpoints = useMemo(
     () => (origin ? findNearby(filteredViewpoints, origin, radius) : null),
     [filteredViewpoints, origin, radius],
@@ -192,12 +185,11 @@ export function DiscoveryMap() {
   const visibleViewpoints: (Viewpoint & { distanceMiles?: number })[] =
     nearbyViewpoints ?? filteredViewpoints;
   // While Near Me is active, the map shows exactly what the list shows.
-  const mapViewpoints = nearbyViewpoints ?? viewpoints;
+  const mapViewpoints = nearbyViewpoints ?? filteredViewpoints;
   // Never leave the card on a place that Near Me has excluded.
-  const activeSelection: Viewpoint | undefined = nearbyViewpoints
-    ? (nearbyViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
-      nearbyViewpoints[0])
-    : selected;
+  const activeSelection: Viewpoint | undefined =
+    visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
+    visibleViewpoints[0];
   const selectedIsVideo = activeSelection
     ? isVideoMediaUrl(activeSelection.image)
     : false;
@@ -321,51 +313,6 @@ export function DiscoveryMap() {
           </section>
         </div>
       )}
-      <BaseMap
-        mapRef={mapRef}
-        center={{
-          longitude: initialMapView.longitude,
-          latitude: initialMapView.latitude,
-        }}
-        label="Interactive map of Lawrence, Kansas viewpoints"
-        pitch={initialMapView.pitch}
-        zoom={initialMapView.zoom}
-        bearing={initialMapView.bearing}
-      >
-        {categoryFilteredViewpoints.map((viewpoint, index) => {
-          const isSelected = activeSelection.id === viewpoint.id;
-          return (
-            <Marker
-              anchor="bottom"
-              key={viewpoint.id}
-              latitude={viewpoint.latitude}
-              longitude={viewpoint.longitude}
-              onClick={(event) => {
-                event.originalEvent.stopPropagation();
-                selectViewpoint(viewpoint);
-              }}
-            >
-              <button
-                aria-label={`View ${viewpoint.name}`}
-                className={isSelected ? "map-marker selected" : "map-marker"}
-                onClick={(event) => event.stopPropagation()}
-                title={viewpoint.name}
-                type="button"
-              >
-                {isSelected ? (
-                  <MapPin aria-hidden="true" size={18} />
-                ) : (
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                )}
-              </button>
-            </Marker>
-          );
-        })}
-        <div className="map-navigation">
-          <NavigationControl showCompass={false} visualizePitch />
-        </div>
-      </BaseMap>
-
       <header className="map-topbar">
         <Link
           className="wordmark map-wordmark"
@@ -597,10 +544,8 @@ export function DiscoveryMap() {
                     Clear search
                   </button>
                   <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategories([]);
-                  }}
+                    type="button"
+                    onClick={() => setSelectedCategories([])}
                   >
                     Clear filters
                   </button>
@@ -742,5 +687,4 @@ export function DiscoveryMap() {
       </div>
     </main>
   );
-}
 }

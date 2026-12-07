@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -36,6 +35,10 @@ import {
 } from "@/features/upload/upload-service";
 import { extractPhotoMetadata, type PhotoMetadata } from "@/features/upload/exif";
 import { RichTextEditor, type JSONContent } from "@/features/upload/rich-text-editor";
+import {
+  richTextText,
+  sanitizeRichTextJson,
+} from "@/features/viewpoints/rich-text";
 import {
   TITLE_MAX_LENGTH,
   validateViewpointInput,
