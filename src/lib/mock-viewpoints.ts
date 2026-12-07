@@ -1,3 +1,15 @@
+export const lightingAstronomyCategories = [
+  { value: "sunrise", label: "Sunrise & dawn" },
+  { value: "sunset", label: "Sunset & golden hour" },
+  { value: "moonrise", label: "Moonrise & moonset" },
+  { value: "dark-sky", label: "Dark-sky viewing" },
+  { value: "seasonal-events", label: "Seasonal astronomy" },
+  { value: "city-lights", label: "City lights" },
+] as const;
+
+export type LightingAstronomyCategory =
+  (typeof lightingAstronomyCategories)[number]["value"];
+
 export type Viewpoint = {
   id: string;
   name: string;
@@ -6,10 +18,10 @@ export type Viewpoint = {
   longitude: number;
   note: string;
   image: string;
-  /** Display name of the person who shared the viewpoint. */
+  lightingAstronomy?: LightingAstronomyCategory[];
   creator?: string;
-  /** When the photo was taken, as "YYYY-MM-DDTHH:mm" (camera-local time). */
   capturedAt?: string;
+  tags?: string[];
 };
 
 export const mockViewpoints: Viewpoint[] = [
@@ -20,9 +32,10 @@ export const mockViewpoints: Viewpoint[] = [
     latitude: 38.9497772,
     longitude: -95.2359095,
     note: "A slow stroll past the heart of downtown.",
-    creator: "ViewFinder team",
     image:
       "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["city-lights"],
+    tags: ["city lights"],
   },
   {
     id: "burcham-park",
@@ -31,9 +44,10 @@ export const mockViewpoints: Viewpoint[] = [
     latitude: 38.9799457,
     longitude: -95.2413074,
     note: "A riverside pause beneath the open Kansas sky.",
-    creator: "ViewFinder team",
     image:
       "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "moonrise", "seasonal-events"],
+    tags: ["water"],
   },
   {
     id: "potter-lake",
@@ -42,9 +56,10 @@ export const mockViewpoints: Viewpoint[] = [
     latitude: 38.9603032,
     longitude: -95.2486305,
     note: "A calm pocket of water on the hilltop campus.",
-    creator: "ViewFinder team",
     image:
       "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "moonrise"],
+    tags: ["water"],
   },
   {
     id: "prairie-park",
@@ -53,9 +68,10 @@ export const mockViewpoints: Viewpoint[] = [
     latitude: 38.9330757,
     longitude: -95.2155032,
     note: "A quiet trail through prairie and woodland.",
-    creator: "ViewFinder team",
     image:
       "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: ["sunrise", "sunset", "dark-sky", "seasonal-events"],
+    tags: ["forest"],
   },
   {
     id: "clinton-state-park",
@@ -64,8 +80,15 @@ export const mockViewpoints: Viewpoint[] = [
     latitude: 38.9381278,
     longitude: -95.3687087,
     note: "Big-sky shoreline a short drive west of town.",
-    creator: "ViewFinder team",
     image:
       "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=720&q=85",
+    lightingAstronomy: [
+      "sunrise",
+      "sunset",
+      "moonrise",
+      "dark-sky",
+      "seasonal-events",
+    ],
+    tags: ["water"],
   },
 ];

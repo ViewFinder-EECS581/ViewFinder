@@ -1,0 +1,226 @@
+import { randomUUID } from "node:crypto";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { validateViewpointInput } from "@/lib/validation/viewpoint";
+
+const VIEWPOINT_COLUMNS =
+  "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
+
+type StoredViewpoint = {
+  id: string;
+  title: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  description: unknown;
+  description_text: string | null;
+  image_url: string | null;
+  media_path: string | null;
+  photo_name: string;
+  creator: string | null;
+  captured_at: string | null;
+};
+
+function toViewpoint(
+  record: StoredViewpoint,
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+) {
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const image =
+    record.image_url?.startsWith("http")
+      ? record.image_url
+      : record.media_path
+        ? supabase.storage.from(bucket).getPublicUrl(record.media_path).data.publicUrl
+        : "";
+  return {
+    id: record.id,
+    name: record.title,
+    area: record.area,
+    latitude: record.latitude,
+    longitude: record.longitude,
+    note: record.description_text ?? "",
+    image,
+    creator: record.creator ?? undefined,
+    capturedAt: record.captured_at ?? undefined,
+    description: record.description,
+    photoName: record.photo_name,
+  };
+}
+
+function isConfigured() {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  );
+}
+
+export async function GET(request: Request) {
+  if (!isConfigured()) {
+    return Response.json(
+      { error: "Supabase is not configured for this deployment." },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const id = new URL(request.url).searchParams.get("id");
+    if (id) {
+      const { data, error } = await supabase
+        .from("viewpoints")
+        .select(VIEWPOINT_COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      return Response.json({
+        viewpoint: data ? toViewpoint(data as StoredViewpoint, supabase) : null,
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("viewpoints")
+      .select(VIEWPOINT_COLUMNS)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return Response.json({
+      viewpoints: (data ?? []).map((record) =>
+        toViewpoint(record as StoredViewpoint, supabase),
+      ),
+    });
+  } catch (error) {
+    console.error(
+      "Could not load Supabase viewpoints:",
+      error instanceof Error ? error.message : error,
+    );
+    return Response.json(
+      { error: "Could not load shared viewpoints. Check the Supabase database setup." },
+      { status: 503 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  if (!isConfigured()) {
+    return Response.json(
+      { error: "Supabase is not configured for this deployment." },
+      { status: 503 },
+    );
+  }
+
+  let supabase;
+  try {
+    supabase = await createSupabaseServerClient();
+  } catch (error) {
+    console.error("Could not create the Supabase client:", error);
+    return Response.json(
+      { error: "Supabase is not available right now." },
+      { status: 503 },
+    );
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return Response.json(
+      { error: "Sign in before saving a viewpoint." },
+      { status: 401 },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("The request must be a JSON object.");
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return Response.json(
+      { error: "The request must be a JSON object." },
+      { status: 400 },
+    );
+  }
+
+  const validation = validateViewpointInput(body);
+  if (!validation.ok) {
+    return Response.json(
+      { error: "Fix the highlighted fields.", fieldErrors: validation.fieldErrors },
+      { status: 422 },
+    );
+  }
+
+  const mediaPath = body.mediaPath;
+  const photoName = body.photoName;
+  const pathParts = typeof mediaPath === "string" ? mediaPath.split("/") : [];
+  if (
+    typeof mediaPath !== "string" ||
+    pathParts.length !== 2 ||
+    pathParts[0] !== user.id ||
+    !/^[0-9a-f-]{36}\.(png|jpg|webp|mp4|webm)$/i.test(pathParts[1]) ||
+    typeof photoName !== "string" ||
+    !photoName.trim() ||
+    photoName.length > 255
+  ) {
+    return Response.json(
+      { error: "The uploaded media reference is invalid." },
+      { status: 400 },
+    );
+  }
+
+  const capturedAt =
+    typeof body.capturedAt === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(body.capturedAt)
+      ? body.capturedAt
+      : null;
+  const displayName = user.user_metadata?.display_name;
+  const creator =
+    typeof displayName === "string" && displayName.trim()
+      ? displayName.trim().slice(0, 100)
+      : null;
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const { data, error } = await supabase
+    .from("viewpoints")
+    .insert({
+      id: randomUUID(),
+      user_id: user.id,
+      title: validation.value.title,
+      area: "Uploaded viewpoint",
+      latitude: validation.value.latitude,
+      longitude: validation.value.longitude,
+      description: validation.value.description,
+      description_text: validation.value.descriptionText,
+      media_path: mediaPath,
+      image_url: supabase.storage.from(bucket).getPublicUrl(mediaPath).data.publicUrl,
+      photo_name: photoName.trim(),
+      creator,
+      captured_at: capturedAt,
+    })
+    .select(VIEWPOINT_COLUMNS)
+    .single();
+
+  if (error) {
+    console.error("Could not save Supabase viewpoint:", error.message);
+    const { error: cleanupError } = await supabase.storage
+      .from(bucket)
+      .remove([mediaPath]);
+    if (cleanupError) {
+      console.error("Could not clean up uploaded viewpoint media:", cleanupError.message);
+    }
+    return Response.json(
+      {
+        error: cleanupError
+          ? "The viewpoint could not be saved, and its uploaded media could not be removed."
+          : "The viewpoint could not be saved. Check the Supabase database setup.",
+      },
+      { status: 503 },
+    );
+  }
+
+  return Response.json(
+    { viewpoint: toViewpoint(data as StoredViewpoint, supabase) },
+    { status: 201 },
+  );
+}
