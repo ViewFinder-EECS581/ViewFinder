@@ -2388,3 +2388,305 @@ a {
     animation: none;
   }
 }
+
+/* Req 10: mobile text sizing, touch targets, and separation. */
+@media (max-width: 680px) {
+  button,
+  input:not([type="checkbox"]):not([type="file"]),
+  select,
+  textarea,
+  [role="button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .primary-button {
+    min-height: 44px;
+  }
+
+  input:not([type="checkbox"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .wordmark,
+  .upload-back,
+  .directions-link,
+  .round-arrow,
+  .route-state-action,
+  .detail-back-link,
+  .media-change {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .wordmark {
+    align-items: center;
+  }
+
+  .route-state-action,
+  .detail-back-link,
+  .media-change {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    font-size: 16px;
+  }
+
+  .auth-tabs {
+    height: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    border-bottom: 0;
+  }
+
+  .auth-tab {
+    min-height: 44px;
+    padding: 8px 4px;
+    font-size: 16px;
+  }
+
+  .auth-form {
+    gap: 8px;
+  }
+
+  .auth-form .field {
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  .auth-form .field input,
+  .login-heading > p:last-child,
+  .preview-notice,
+  .form-error,
+  .text-button,
+  .login-divider {
+    font-size: 16px;
+  }
+
+  .auth-submit,
+  .text-button {
+    min-height: 44px;
+  }
+
+  .auth-submit {
+    font-size: 16px;
+  }
+
+  .map-topbar {
+    gap: 8px;
+  }
+
+  .maplibregl-map .maplibregl-ctrl-top-right {
+    top: 77px;
+    right: 12px;
+  }
+
+  .map-wordmark {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .map-search {
+    min-height: 44px;
+    height: auto;
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  .map-search input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .mobile-list-toggle,
+  .map-tools > .icon-button,
+  .map-navigation .maplibregl-ctrl button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .maplibregl-ctrl-attrib a {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .place-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .place-row {
+    min-height: 64px;
+    gap: 8px;
+  }
+
+  .place-row-copy strong,
+  .place-row-copy > span,
+  .panel-subtitle,
+  .panel-footer-button {
+    font-size: 16px;
+  }
+
+  .empty-search,
+  .empty-search p,
+  .empty-search button,
+  .location-error,
+  .filter-popover p,
+  .map-caption,
+  .inline-error button {
+    font-size: 16px;
+  }
+
+  .panel-footer-button {
+    min-height: 44px;
+  }
+
+  .selected-content {
+    gap: 8px;
+  }
+
+  .selected-card {
+    bottom: 112px;
+  }
+
+  .selected-copy > .eyebrow,
+  .selected-copy p {
+    font-size: 16px;
+    letter-spacing: normal;
+  }
+
+  .selected-copy p {
+    display: block;
+  }
+
+  .round-arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .onboarding-close,
+  .onboarding-primary {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .onboarding-modal p:not(.eyebrow),
+  .onboarding-step strong {
+    font-size: 16px;
+  }
+
+  .near-me-panel,
+  .near-me-panel label,
+  .near-me-panel button {
+    font-size: 16px;
+  }
+
+  .near-me-heading .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .near-me-radius input {
+    min-height: 44px;
+  }
+
+  .near-me-coordinates {
+    gap: 8px;
+  }
+
+  .near-me-coordinates input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .upload-back,
+  .directions-link {
+    font-size: 16px;
+  }
+
+  .upload-form .field,
+  .upload-form .field input,
+  .upload-form textarea,
+  .rich-text-editor-content,
+  .upload-heading > p:last-child,
+  .photo-field,
+  .photo-drop strong,
+  .photo-drop span,
+  .media-change,
+  .upload-hint,
+  .camera-hint,
+  .camera-status,
+  .photo-format-hint,
+  .lighting-astronomy-fields legend,
+  .lighting-astronomy-fields > p,
+  .location-fields legend,
+  .lighting-astronomy-options label {
+    font-size: 16px;
+  }
+
+  .upload-form .field input,
+  .upload-form textarea {
+    min-height: 44px;
+  }
+
+  .rich-text-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .rich-text-toolbar button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .lighting-astronomy-options {
+    gap: 8px;
+  }
+
+  .lighting-astronomy-options label {
+    min-height: 44px;
+    gap: 8px;
+    padding: 4px;
+  }
+
+  .record-controls {
+    gap: 8px;
+  }
+
+  .record-button,
+  .camera-button,
+  .camera-controls button {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .camera-controls {
+    gap: 8px;
+  }
+
+  .upload-submit {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .detail-description,
+  .detail-rich-text,
+  .detail-creator,
+  .detail-captured,
+  .detail-location,
+  .detail-image-loading,
+  .detail-image-error,
+  .detail-not-found > p:not(.eyebrow),
+  .route-state p {
+    font-size: 16px;
+  }
+}
