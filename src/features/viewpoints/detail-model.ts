@@ -51,6 +51,16 @@ export function formatCapturedAt(value: string | undefined): string | undefined 
 
 const SAMPLE_PHOTO_WIDTH = 1600;
 
+export function isVideoMediaUrl(mediaUrl: string): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(mediaUrl, "https://viewfinder.invalid").pathname;
+  } catch {
+    pathname = mediaUrl.split(/[?#]/, 1)[0];
+  }
+  return /\.(mp4|webm)$/i.test(pathname);
+}
+
 /**
  * Sample photos are Unsplash thumbnails sized for map cards (w=720). The
  * detail page asks the CDN for a larger rendition. Uploaded photos are already

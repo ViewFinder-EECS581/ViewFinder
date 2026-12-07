@@ -3,75 +3,94 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { signIn } from "@/lib/auth-session";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup";
 
-export function LoginScreen() {
+export function LoginScreen({
+  confirmationError = false,
+}: {
+  confirmationError?: boolean;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(
+    confirmationError
+      ? "We couldn't confirm that email link. Please try creating your account again."
+      : "",
+  );
+  const [notice, setNotice] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    signIn();
-    router.push("/map");
+    setError("");
+    setNotice("");
+    setSubmitting(true);
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (mode === "signup") {
+        const name = String(formData.get("name") ?? "").trim();
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: name },
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+          },
+        });
+        if (signUpError) throw signUpError;
+        if (!data.session) {
+          setNotice("Check your email to confirm your account, then sign in.");
+          return;
+        }
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (signInError) throw signInError;
+      }
+
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination =
+        next?.startsWith("/") && !next.startsWith("//") ? next : "/map";
+      router.replace(destination);
+      router.refresh();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Authentication failed. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <main className="login-shell">
-      <aside className="login-aside" aria-label="ViewFinder introduction">
-        <Link className="wordmark" href="/" aria-label="ViewFinder home">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-          </span>
-          <span>viewfinder</span>
-        </Link>
-
-        <div className="login-story">
-          <p className="eyebrow">A little more outside</p>
-          <h1>
-            Find a place
-            <br />
-            to <em>feel somewhere.</em>
-          </h1>
-          <p className="story-copy">
-            Quiet corners, open skies, and the views worth taking the long way
-            for.
-          </p>
-        </div>
-
-        <div className="aside-bottom">
-          <div className="avatar-stack" aria-hidden="true">
-            <span>J</span>
-            <span>M</span>
-            <span>A</span>
-          </div>
-          <p>
-            Made for the places
-            <br />
-            you want to remember.
-          </p>
-          <span className="aside-coordinate">38°56&apos;59&quot;N</span>
-        </div>
-      </aside>
-
-      <section className="login-main">
-        <header className="login-mobile-brand">
+      <section className="login-main" aria-label="Account access">
+        <div className="login-card">
           <Link className="wordmark" href="/" aria-label="ViewFinder home">
             <span className="brand-mark" aria-hidden="true">
-              <span />
+              <MapPin size={15} strokeWidth={1.7} />
             </span>
             <span>viewfinder</span>
           </Link>
-        </header>
 
-        <div className="login-card">
           <div className="login-heading">
             <span className="eyebrow">Welcome to ViewFinder</span>
             <h2>
-              {mode === "login" ? "Find your way back." : "Make it yours."}
+              {mode === "login" ? "Find your way back." : "Leave your mark."}
             </h2>
             <p>
               {mode === "login"
@@ -87,6 +106,8 @@ export function LoginScreen() {
               aria-pressed={mode === "login"}
               onClick={() => {
                 setMode("login");
+                setError("");
+                setNotice("");
               }}
             >
               Sign in
@@ -97,6 +118,8 @@ export function LoginScreen() {
               aria-pressed={mode === "signup"}
               onClick={() => {
                 setMode("signup");
+                setError("");
+                setNotice("");
               }}
             >
               Create account
@@ -138,15 +161,19 @@ export function LoginScreen() {
                 type="password"
               />
             </label>
-            <Button className="auth-submit" type="submit">
-              <span>{mode === "login" ? "Sign in" : "Create account"}</span>
-              <span aria-hidden="true">↗</span>
+            <Button className="auth-submit" disabled={submitting} type="submit">
+              <span>
+                {submitting
+                  ? "Please wait…"
+                  : mode === "login"
+                    ? "Sign in"
+                    : "Create account"}
+              </span>
             </Button>
           </form>
 
-          <p className="preview-notice">
-            Preview mode · Sign-in will be connected to your account next.
-          </p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {notice && <p className="preview-notice" role="status">{notice}</p>}
           <div className="login-divider">
             <span />
             <span>or</span>
@@ -157,14 +184,9 @@ export function LoginScreen() {
             onClick={() => router.push("/map")}
             type="button"
           >
-            Explore the map first <span aria-hidden="true">→</span>
+            Explore the map first
           </button>
         </div>
-
-        <footer className="login-footer">
-          <span>© 2026 ViewFinder</span>
-          <span>For the love of getting lost.</span>
-        </footer>
       </section>
     </main>
   );
