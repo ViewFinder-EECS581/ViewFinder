@@ -33,6 +33,7 @@ import {
   type Viewpoint,
 } from "@/lib/mock-viewpoints";
 import { getAllViewpoints, subscribeToViewpoints } from "@/lib/viewpoint-store";
+import{ 
   fetchSubmittedViewpoints,
   getAllViewpoints,
   type SubmittedViewpoint,
@@ -184,7 +185,6 @@ export function DiscoveryMap() {
         ? current.filter((selectedCategory) => selectedCategory !== category)
         : [...current, category],
     );
-  }, [search, viewpoints]);
   const nearbyViewpoints = useMemo(
     () => (origin ? findNearby(filteredViewpoints, origin, radius) : null),
     [filteredViewpoints, origin, radius],
@@ -592,17 +592,19 @@ export function DiscoveryMap() {
                     : `No places within ${radius} miles.`}
               </p>
               {search.trim() ? (
-                <button type="button" onClick={() => setSearch("")}>
-                  Clear search
-                </button>
-                <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategories([]);
-                }}
-              >
-                Clear filters
-              </button>
+                <>
+                  <button type="button" onClick={() => setSearch("")}>
+                    Clear search
+                  </button>
+                  <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategories([]);
+                  }}
+                  >
+                    Clear filters
+                  </button>
+                </>
               ) : (
                 <button type="button" onClick={() => setOrigin(null)}>
                   Clear Near Me
