@@ -70,6 +70,8 @@ import { useAuthSession } from "@/lib/auth-session";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { buildViewpointGeoJson } from "@/features/map/clustering";
 
+import { sortViewpoints, type ViewpointSort } from "./sort-viewpoints";
+
 const initialMapView = {
   longitude: mockViewpoints[0].longitude,
   latitude: mockViewpoints[0].latitude,
@@ -90,6 +92,7 @@ export function DiscoveryMap() {
   const [manualPinError, setManualPinError] = useState("");
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
+  const [sort, setSort] = useState<ViewpointSort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<
     LightingAstronomyCategory[]
@@ -201,8 +204,11 @@ export function DiscoveryMap() {
     () => (origin ? findNearby(filteredViewpoints, origin, radius) : null),
     [filteredViewpoints, origin, radius],
   );
-  const visibleViewpoints: (Viewpoint & { distanceMiles?: number })[] =
-    nearbyViewpoints ?? filteredViewpoints;
+  const effectiveSort = sort === "distance" && !origin ? "newest" : sort;
+  const visibleViewpoints = useMemo<(Viewpoint & { distanceMiles?: number })[]>(
+    () => sortViewpoints(nearbyViewpoints ?? filteredViewpoints, effectiveSort),
+    [nearbyViewpoints, filteredViewpoints, effectiveSort],
+  );
   // While Near Me is active, the map shows exactly what the list shows.
   const mapViewpoints = nearbyViewpoints ?? filteredViewpoints;
   // Never leave the card on a place that Near Me has excluded.
@@ -231,6 +237,7 @@ export function DiscoveryMap() {
 
   function searchNearMe(next: Coordinates) {
     setOrigin(next);
+    setSort("distance");
     mapRef.current?.flyTo({
       center: [next.longitude, next.latitude],
       zoom: 11,
@@ -751,7 +758,7 @@ export function DiscoveryMap() {
         <p className="panel-subtitle">
           {origin ? (
             <>
-              Nearest first, by straight-line distance.{" "}
+              Within your selected radius.{" "}
               <button
                 className="near-me-clear"
                 onClick={() => setOrigin(null)}
@@ -774,6 +781,15 @@ export function DiscoveryMap() {
           </p>
         )}
 
+        <label className="viewpoint-sort">
+          Sort by
+          <select value={effectiveSort} onChange={(event) => setSort(event.target.value as ViewpointSort)}>
+            <option value="newest">Newest submission</option>
+            <option value="rating">Average rating</option>
+            <option value="distance" disabled={!origin}>Distance</option>
+          </select>
+          {!origin && <small>Use Near Me to sort by distance.</small>}
+        </label>
         <div className="place-list" aria-label="Nearby viewpoints">
           <p className="sr-only" role="status">
             {visibleViewpoints.length}{" "}

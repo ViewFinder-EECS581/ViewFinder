@@ -3071,3 +3071,18 @@ a {
     font-size: 16px;
   }
 }
+
+.viewpoint-sort {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  font-size: 0.8rem;
+}
+.viewpoint-sort select {
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.45rem;
+}
