@@ -919,6 +919,114 @@ a {
   flex: 1;
 }
 
+.manual-pin-form {
+  display: grid;
+  width: 100%;
+  max-height: 65vh;
+  gap: 10px;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.manual-pin-form label {
+  display: grid;
+  gap: 6px;
+  color: #596158;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.manual-pin-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.manual-pin-category-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.manual-pin-category-group {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.manual-pin-category-group legend {
+  padding: 0 4px;
+  color: #596158;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.manual-pin-category-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+
+.manual-pin-category-options label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #596158;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.manual-pin-category-options input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  accent-color: var(--green);
+}
+
+.manual-pin-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.manual-pin-actions .round-arrow {
+  width: 30px;
+  height: 30px;
+}
+
+.manual-pin-coordinates {
+  margin: 0;
+  color: #71806f;
+  font-size: 11px;
+}
+
+.manual-pin-coordinates span {
+  display: block;
+  margin-bottom: 3px;
+  color: #596158;
+  font-size: 9px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.manual-pin-submit {
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--green-dark);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
 .selected-copy .eyebrow {
   font-size: 8px;
   letter-spacing: 1.1px;
@@ -1780,6 +1888,11 @@ a {
   border-radius: 4px;
 }
 
+.category-groups {
+  display: grid;
+  gap: 12px;
+}
+
 .lighting-astronomy-fields legend {
   padding: 0 5px;
   color: #596158;
@@ -2291,6 +2404,23 @@ a {
   margin-top: 24px;
   color: #71806f;
   font-size: 12px;
+}
+
+.viewpoint-category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.viewpoint-category-list li {
+  padding: 6px 9px;
+  border: 1px solid #d7dfd3;
+  border-radius: 999px;
+  color: #596b57;
+  font-size: 11px;
 }
 
 .detail-not-found {

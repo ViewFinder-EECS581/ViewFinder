@@ -60,6 +60,18 @@ export type Database = {
         };
         Relationships: [];
       };
+      categories: {
+        Row: { value: string; label: string; group_key: string };
+        Insert: { value: string; label: string; group_key: string };
+        Update: { value?: string; label?: string; group_key?: string };
+        Relationships: [];
+      };
+      viewpoint_categories: {
+        Row: { viewpoint_id: string; category_value: string };
+        Insert: { viewpoint_id: string; category_value: string };
+        Update: { viewpoint_id?: string; category_value?: string };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

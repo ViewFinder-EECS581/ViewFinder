@@ -21,10 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthSession } from "@/lib/auth-session";
-import {
-  lightingAstronomyCategories,
-  type LightingAstronomyCategory,
-} from "@/lib/mock-viewpoints";
+import { categoryGroups, type CategoryValue } from "@/lib/categories";
 import { suggestLightingAstronomyCategories } from "@/features/map/lighting-astronomy-filter";
 import {
   MAX_VIDEO_BYTES,
@@ -157,19 +154,14 @@ export function UploadForm() {
     () => suggestLightingAstronomyCategories(descriptionText),
     [descriptionText],
   );
-  const [categoryOverrides, setCategoryOverrides] = useState<
-    Partial<Record<LightingAstronomyCategory, boolean>>
-  >({});
-  const selectedCategories = useMemo(
-    () =>
-      lightingAstronomyCategories
-        .filter(
-          ({ value }) =>
-            categoryOverrides[value] ?? suggestedCategories.includes(value),
-        )
-        .map(({ value }) => value),
-    [categoryOverrides, suggestedCategories],
-  );
+  const [categoryOverrides, setCategoryOverrides] = useState<Partial<Record<CategoryValue, boolean>>>({});
+  const selectedCategories = useMemo(() => categoryGroups.flatMap((group) =>
+    group.categories
+      .filter(({ value }) => categoryOverrides[value] ?? (
+        group.value === "lighting-astronomy" && suggestedCategories.includes(value as never)
+      ))
+      .map(({ value }) => value),
+  ), [categoryOverrides, suggestedCategories]);
 
   useEffect(() => {
     if (auth.status === "signed-out") {
@@ -494,7 +486,7 @@ export function UploadForm() {
           mediaPath: uploaded.path,
           photoName: media.name,
           capturedAt,
-          lightingAstronomy: selectedCategories,
+          categories: selectedCategories,
         }),
       });
       const saved = (await saveResponse.json()) as {
@@ -569,38 +561,40 @@ export function UploadForm() {
             <FieldError id="description-error" message={fieldErrors.description} />
           </div>
 
-          <fieldset className="lighting-astronomy-fields">
-            <legend>Lighting &amp; astronomy</legend>
-            <p>
-              Tags are suggested from your description. Review or change them
-              before publishing.
-            </p>
-            <div className="lighting-astronomy-options">
-              {lightingAstronomyCategories.map((category) => {
-                const checked =
-                  categoryOverrides[category.value] ??
-                  suggestedCategories.includes(category.value);
-                return (
-                  <label key={category.value}>
-                    <input
-                      checked={checked}
-                      onChange={() =>
-                        setCategoryOverrides((current) => ({
-                          ...current,
-                          [category.value]: !checked,
-                        }))
-                      }
-                      type="checkbox"
-                    />
-                    <span>{category.label}</span>
-                    {suggestedCategories.includes(category.value) && (
-                      <small>Suggested</small>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
+          <div className="category-groups" aria-label="Viewpoint categories">
+            {categoryGroups.map((group) => (
+              <fieldset className="lighting-astronomy-fields" key={group.value}>
+                <legend>{group.label}</legend>
+                {group.value === "lighting-astronomy" && (
+                  <p>Suggestions are based on your description. You can change them before publishing.</p>
+                )}
+                <div className="lighting-astronomy-options">
+                  {group.categories.map((category) => {
+                    const checked = categoryOverrides[category.value] ?? (
+                      group.value === "lighting-astronomy" &&
+                      suggestedCategories.includes(category.value as never)
+                    );
+                    const suggested = group.value === "lighting-astronomy" &&
+                      suggestedCategories.includes(category.value as never);
+                    return (
+                      <label key={category.value}>
+                        <input
+                          checked={checked}
+                          onChange={() => setCategoryOverrides((current) => ({
+                            ...current,
+                            [category.value]: !checked,
+                          }))}
+                          type="checkbox"
+                        />
+                        <span>{category.label}</span>
+                        {suggested && <small>Suggested</small>}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+          </div>
 
           <div className="photo-field">
             <span>Photo or video</span>

@@ -9,6 +9,7 @@ import {
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
 import type { Viewpoint } from "@/lib/mock-viewpoints";
+import { categoriesForValues } from "@/lib/categories";
 import { RichText } from "@/features/viewpoints/rich-text";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import {
@@ -198,6 +199,7 @@ export function ViewpointDetail({ id }: { id: string }) {
   const mediaAlt = isVideo
     ? `Video of ${viewpoint.name}, a viewpoint in ${viewpoint.area}`
     : getPhotoAltText(viewpoint);
+  const categoryLabels = categoriesForValues(viewpoint.categories ?? []).map(({ label }) => label);
 
   return (
     <main className="detail-shell">
@@ -220,6 +222,11 @@ export function ViewpointDetail({ id }: { id: string }) {
             <p className="detail-captured">
               {isVideo ? "Recorded" : "Photographed"} {capturedAt}
             </p>
+          )}
+          {categoryLabels.length > 0 && (
+            <ul className="viewpoint-category-list" aria-label="Categories">
+              {categoryLabels.map((label) => <li key={label}>{label}</li>)}
+            </ul>
           )}
           {"description" in viewpoint ? (
             <RichText value={viewpoint.description} />

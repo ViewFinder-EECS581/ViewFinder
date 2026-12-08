@@ -1,11 +1,6 @@
-export const lightingAstronomyCategories = [
-  { value: "sunrise", label: "Sunrise & dawn" },
-  { value: "sunset", label: "Sunset & golden hour" },
-  { value: "moonrise", label: "Moonrise & moonset" },
-  { value: "dark-sky", label: "Dark-sky viewing" },
-  { value: "seasonal-events", label: "Seasonal astronomy" },
-  { value: "city-lights", label: "City lights" },
-] as const;
+import { categoryGroups } from "./categories";
+
+export const lightingAstronomyCategories = categoryGroups[2].categories;
 
 export type LightingAstronomyCategory =
   (typeof lightingAstronomyCategories)[number]["value"];
@@ -19,6 +14,7 @@ export type Viewpoint = {
   note: string;
   image: string;
   lightingAstronomy?: LightingAstronomyCategory[];
+  categories?: string[];
   creator?: string;
   capturedAt?: string;
   tags?: string[];
