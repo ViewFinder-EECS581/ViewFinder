@@ -9,7 +9,14 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
+import {
+  Layer,
+  Marker,
+  NavigationControl,
+  Source,
+  type MapRef,
+} from "react-map-gl/maplibre";
+import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,7 +49,10 @@ import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import { formatCoordinates } from "@/features/viewpoints/detail-model";
 import { categoriesForValues, categoryGroups } from "@/lib/categories";
-import { PHOTO_ACCEPT, getFriendlyUploadError } from "@/features/upload/upload-service";
+import {
+  PHOTO_ACCEPT,
+  getFriendlyUploadError,
+} from "@/features/upload/upload-service";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
@@ -58,6 +68,7 @@ import {
 import { NearMePanel } from "@/features/map/near-me-panel";
 import { useAuthSession } from "@/lib/auth-session";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { buildViewpointGeoJson } from "@/features/map/clustering";
 
 const initialMapView = {
   longitude: mockViewpoints[0].longitude,
@@ -199,13 +210,17 @@ export function DiscoveryMap() {
     (manualPin?.id === selected.id ? manualPin : undefined) ??
     visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
     visibleViewpoints[0];
+  const viewpointGeoJson = useMemo(
+    () => buildViewpointGeoJson(mapViewpoints, activeSelection?.id),
+    [activeSelection?.id, mapViewpoints],
+  );
   const metadataName =
     auth.status === "signed-in" ? auth.user.user_metadata.display_name : null;
   const profileName =
     typeof metadataName === "string" && metadataName.trim()
       ? metadataName.trim()
       : auth.status === "signed-in"
-        ? auth.user.email ?? "Account"
+        ? (auth.user.email ?? "Account")
         : "Sign in";
 
   function toggleNearMe() {
@@ -283,7 +298,7 @@ export function DiscoveryMap() {
         method: "POST",
         body: uploadData,
       });
-      const uploaded = await uploadResponse.json() as {
+      const uploaded = (await uploadResponse.json()) as {
         path?: string;
         error?: string;
       };
@@ -299,10 +314,14 @@ export function DiscoveryMap() {
           title,
           description: {
             type: "doc",
-            content: [{
-              type: "paragraph",
-              content: [{ type: "text", text: `Photo submitted for ${title}.` }],
-            }],
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: `Photo submitted for ${title}.` },
+                ],
+              },
+            ],
           },
           latitude: manualPin.latitude,
           longitude: manualPin.longitude,
@@ -311,7 +330,7 @@ export function DiscoveryMap() {
           categories: manualPin.categories ?? [],
         }),
       });
-      const saved = await saveResponse.json() as {
+      const saved = (await saveResponse.json()) as {
         viewpoint?: { id: string };
         error?: string;
       };
@@ -339,6 +358,43 @@ export function DiscoveryMap() {
         error instanceof Error ? error.message : "Could not sign out.",
       );
     }
+  }
+
+  function handleMapClick(event: MapLayerMouseEvent) {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+
+    const [feature] = map.queryRenderedFeatures(event.point, {
+      layers: ["viewpoint-clusters", "viewpoint-points"],
+    });
+    if (!feature) return;
+
+    const clusterId = feature.properties?.cluster_id;
+    if (typeof clusterId === "number") {
+      const source = map.getSource("viewpoints");
+      if (source?.type !== "geojson") return;
+      void (source as GeoJSONSource)
+        .getClusterExpansionZoom(clusterId)
+        .then((zoom) => {
+          if (feature.geometry.type !== "Point") return;
+          map.easeTo({
+            center: feature.geometry.coordinates as [number, number],
+            zoom,
+            duration: 500,
+          });
+        })
+        .catch((error: unknown) => {
+          console.error("Could not expand the viewpoint cluster.", error);
+        });
+      return;
+    }
+
+    const viewpointId = feature.properties?.viewpointId;
+    if (typeof viewpointId !== "string") return;
+    const viewpoint = mapViewpoints.find(
+      (candidate) => candidate.id === viewpointId,
+    );
+    if (viewpoint) selectViewpoint(viewpoint);
   }
 
   return (
@@ -369,7 +425,10 @@ export function DiscoveryMap() {
                 </span>
                 <div>
                   <strong>Explore the map</strong>
-                  <p>Drag to move, pinch or scroll to zoom, and select a marker to view a place.</p>
+                  <p>
+                    Drag to move, pinch or scroll to zoom, and select a marker
+                    to view a place.
+                  </p>
                 </div>
               </div>
               <div className="onboarding-step">
@@ -378,7 +437,10 @@ export function DiscoveryMap() {
                 </span>
                 <div>
                   <strong>Search and filter</strong>
-                  <p>Use search or Filters to narrow down viewpoints and find a view that fits.</p>
+                  <p>
+                    Use search or Filters to narrow down viewpoints and find a
+                    view that fits.
+                  </p>
                 </div>
               </div>
               <div className="onboarding-step">
@@ -387,7 +449,10 @@ export function DiscoveryMap() {
                 </span>
                 <div>
                   <strong>Share a viewpoint</strong>
-                  <p>Select Upload, add a photo and location details, then share your good find.</p>
+                  <p>
+                    Select Upload, add a photo and location details, then share
+                    your good find.
+                  </p>
                 </div>
               </div>
             </div>
@@ -429,7 +494,9 @@ export function DiscoveryMap() {
           </Link>
           <button
             aria-expanded={nearMeOpen}
-            className={nearMeOpen || origin ? "quiet-button active" : "quiet-button"}
+            className={
+              nearMeOpen || origin ? "quiet-button active" : "quiet-button"
+            }
             onClick={toggleNearMe}
             type="button"
           >
@@ -494,6 +561,7 @@ export function DiscoveryMap() {
         pitch={initialMapView.pitch}
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
+        onClick={handleMapClick}
         onContextMenu={(event) => {
           event.originalEvent.preventDefault();
           placeManualPin(event.lngLat.lng, event.lngLat.lat);
@@ -501,38 +569,95 @@ export function DiscoveryMap() {
       >
         {origin && (
           <Marker latitude={origin.latitude} longitude={origin.longitude}>
-            <span aria-label="You are here" className="you-are-here" role="img" title="You are here" />
+            <span
+              aria-label="You are here"
+              className="you-are-here"
+              role="img"
+              title="You are here"
+            />
           </Marker>
         )}
-        {mapViewpoints.map((viewpoint, index) => {
-          const isSelected = activeSelection?.id === viewpoint.id;
-          return (
-            <Marker
-              anchor="bottom"
-              key={viewpoint.id}
-              latitude={viewpoint.latitude}
-              longitude={viewpoint.longitude}
-              onClick={(event) => {
-                event.originalEvent.stopPropagation();
-                selectViewpoint(viewpoint);
-              }}
-            >
-              <button
-                aria-label={`View ${viewpoint.name}`}
-                className={isSelected ? "map-marker selected" : "map-marker"}
-                onClick={(event) => event.stopPropagation()}
-                title={viewpoint.name}
-                type="button"
-              >
-                {isSelected ? (
-                  <MapPin aria-hidden="true" size={18} />
-                ) : (
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                )}
-              </button>
-            </Marker>
-          );
-        })}
+        <Source
+          id="viewpoints"
+          type="geojson"
+          data={viewpointGeoJson}
+          cluster
+          clusterMaxZoom={16}
+          clusterRadius={50}
+        >
+          <Layer
+            id="viewpoint-clusters"
+            type="circle"
+            filter={["has", "point_count"]}
+            paint={{
+              "circle-color": [
+                "step",
+                ["get", "point_count"],
+                "#65775e",
+                100,
+                "#4c6047",
+                500,
+                "#30472f",
+              ],
+              "circle-radius": [
+                "step",
+                ["get", "point_count"],
+                18,
+                100,
+                24,
+                500,
+                30,
+              ],
+              "circle-stroke-color": "#fff",
+              "circle-stroke-width": 2,
+              "circle-opacity": 0.96,
+            }}
+          />
+          <Layer
+            id="viewpoint-cluster-count"
+            type="symbol"
+            filter={["has", "point_count"]}
+            layout={{
+              "text-field": ["get", "point_count_abbreviated"],
+              "text-size": 12,
+              "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+            }}
+            paint={{
+              "text-color": "#fff",
+            }}
+          />
+          <Layer
+            id="viewpoint-points"
+            type="circle"
+            filter={["!", ["has", "point_count"]]}
+            paint={{
+              "circle-color": [
+                "case",
+                ["==", ["get", "selected"], true],
+                "#f8fbf5",
+                "#65775e",
+              ],
+              "circle-radius": [
+                "case",
+                ["==", ["get", "selected"], true],
+                10,
+                7,
+              ],
+              "circle-stroke-color": [
+                "case",
+                ["==", ["get", "selected"], true],
+                "#30472f",
+                "#fff",
+              ],
+              "circle-stroke-width": [
+                "case",
+                ["==", ["get", "selected"], true],
+                3,
+                2,
+              ],
+            }}
+          />
+        </Source>
         {manualPin && (
           <Marker
             anchor="bottom"
@@ -545,8 +670,16 @@ export function DiscoveryMap() {
             }}
           >
             <button
-              aria-label={manualPin.name ? `View pin ${manualPin.name}` : "Manually placed pin"}
-              className={activeSelection?.id === manualPin.id ? "map-marker selected" : "map-marker"}
+              aria-label={
+                manualPin.name
+                  ? `View pin ${manualPin.name}`
+                  : "Manually placed pin"
+              }
+              className={
+                activeSelection?.id === manualPin.id
+                  ? "map-marker selected"
+                  : "map-marker"
+              }
               onClick={(event) => event.stopPropagation()}
               title={manualPin.name || "Manually placed pin"}
               type="button"
@@ -619,7 +752,11 @@ export function DiscoveryMap() {
           {origin ? (
             <>
               Nearest first, by straight-line distance.{" "}
-              <button className="near-me-clear" onClick={() => setOrigin(null)} type="button">
+              <button
+                className="near-me-clear"
+                onClick={() => setOrigin(null)}
+                type="button"
+              >
                 Clear Near Me
               </button>
             </>
@@ -716,21 +853,26 @@ export function DiscoveryMap() {
 
       {activeSelection && (
         <section
-          aria-label={manualPin?.id === activeSelection.id ? "Manually placed pin summary" : `Selected viewpoint: ${activeSelection.name}`}
+          aria-label={
+            manualPin?.id === activeSelection.id
+              ? "Manually placed pin summary"
+              : `Selected viewpoint: ${activeSelection.name}`
+          }
           className={listOpen ? "selected-card mobile-hidden" : "selected-card"}
         >
           {manualPin?.id === activeSelection.id && manualPinEditing ? (
-            <form
-              className="manual-pin-form"
-              onSubmit={submitManualPin}
-            >
+            <form className="manual-pin-form" onSubmit={submitManualPin}>
               <label>
                 <span>Title</span>
                 <input
                   autoFocus
                   disabled={manualPinSubmitting}
                   maxLength={80}
-                  onChange={(event) => setManualPin((pin) => pin ? { ...pin, name: event.target.value } : pin)}
+                  onChange={(event) =>
+                    setManualPin((pin) =>
+                      pin ? { ...pin, name: event.target.value } : pin,
+                    )
+                  }
                   placeholder="Name this pin"
                   required
                   value={manualPin.name}
@@ -745,7 +887,9 @@ export function DiscoveryMap() {
                 <input
                   accept={PHOTO_ACCEPT}
                   disabled={manualPinSubmitting}
-                  onChange={(event) => setManualPinPhoto(event.target.files?.[0] ?? null)}
+                  onChange={(event) =>
+                    setManualPinPhoto(event.target.files?.[0] ?? null)
+                  }
                   required
                   type="file"
                 />
@@ -753,26 +897,35 @@ export function DiscoveryMap() {
               </label>
               <div className="manual-pin-category-groups">
                 {categoryGroups.map((group) => (
-                  <fieldset className="manual-pin-category-group" key={group.value}>
+                  <fieldset
+                    className="manual-pin-category-group"
+                    key={group.value}
+                  >
                     <legend>{group.label}</legend>
                     <div className="manual-pin-category-options">
                       {group.categories.map((category) => {
-                        const checked = manualPin.categories?.includes(category.value) ?? false;
+                        const checked =
+                          manualPin.categories?.includes(category.value) ??
+                          false;
                         return (
                           <label key={category.value}>
                             <input
                               checked={checked}
                               disabled={manualPinSubmitting}
-                              onChange={() => setManualPin((pin) => {
-                                if (!pin) return pin;
-                                const current = pin.categories ?? [];
-                                return {
-                                  ...pin,
-                                  categories: checked
-                                    ? current.filter((value) => value !== category.value)
-                                    : [...current, category.value],
-                                };
-                              })}
+                              onChange={() =>
+                                setManualPin((pin) => {
+                                  if (!pin) return pin;
+                                  const current = pin.categories ?? [];
+                                  return {
+                                    ...pin,
+                                    categories: checked
+                                      ? current.filter(
+                                          (value) => value !== category.value,
+                                        )
+                                      : [...current, category.value],
+                                  };
+                                })
+                              }
                               type="checkbox"
                             />
                             <span>{category.label}</span>
@@ -783,8 +936,16 @@ export function DiscoveryMap() {
                   </fieldset>
                 ))}
               </div>
-              {manualPinError && <p className="form-error" role="alert">{manualPinError}</p>}
-              <button className="manual-pin-submit" disabled={manualPinSubmitting} type="submit">
+              {manualPinError && (
+                <p className="form-error" role="alert">
+                  {manualPinError}
+                </p>
+              )}
+              <button
+                className="manual-pin-submit"
+                disabled={manualPinSubmitting}
+                type="submit"
+              >
                 {manualPinSubmitting ? "Submitting photo…" : "Submit photo"}
               </button>
             </form>
@@ -792,12 +953,23 @@ export function DiscoveryMap() {
             <div className="selected-content">
               <div className="selected-copy">
                 <h2>{activeSelection.name}</h2>
-                <p>{formatCoordinates(activeSelection.latitude, activeSelection.longitude)}</p>
-                {manualPin?.id === activeSelection.id && manualPin.categories?.length ? (
-                  <ul className="viewpoint-category-list" aria-label="Pin categories">
-                    {categoriesForValues(manualPin.categories).map(({ value, label }) => (
-                      <li key={value}>{label}</li>
-                    ))}
+                <p>
+                  {formatCoordinates(
+                    activeSelection.latitude,
+                    activeSelection.longitude,
+                  )}
+                </p>
+                {manualPin?.id === activeSelection.id &&
+                manualPin.categories?.length ? (
+                  <ul
+                    className="viewpoint-category-list"
+                    aria-label="Pin categories"
+                  >
+                    {categoriesForValues(manualPin.categories).map(
+                      ({ value, label }) => (
+                        <li key={value}>{label}</li>
+                      ),
+                    )}
                   </ul>
                 ) : null}
               </div>
@@ -839,7 +1011,10 @@ export function DiscoveryMap() {
                   <a
                     aria-label={`Get directions to ${activeSelection.name}`}
                     className="round-arrow directions-arrow"
-                    href={getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)}
+                    href={getDirectionsUrl(
+                      activeSelection.latitude,
+                      activeSelection.longitude,
+                    )}
                     rel="noopener noreferrer"
                     target="_blank"
                     title="Get directions"
