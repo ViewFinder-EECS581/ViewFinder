@@ -27,12 +27,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import {
-  lightingAstronomyCategories,
-  mockViewpoints,
-  type LightingAstronomyCategory,
-  type Viewpoint,
-} from "@/lib/mock-viewpoints";
+import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
   fetchSubmittedViewpoints,
   getAllViewpoints,
@@ -41,14 +36,18 @@ import {
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
 import { formatCoordinates } from "@/features/viewpoints/detail-model";
-import { categoriesForValues, categoryGroups } from "@/lib/categories";
+import {
+  categoriesForValues,
+  categoryGroups,
+  type CategoryValue,
+} from "@/lib/categories";
 import { PHOTO_ACCEPT, getFriendlyUploadError } from "@/features/upload/upload-service";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
   subscribeToOnboarding,
 } from "@/features/map/onboarding";
-import { filterViewpointsByLightingAstronomy } from "@/features/map/lighting-astronomy-filter";
+import { filterViewpointsByCategories } from "@/features/map/category-filter";
 import {
   findNearby,
   formatMiles,
@@ -80,9 +79,9 @@ export function DiscoveryMap() {
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedCategories, setSelectedCategories] = useState<
-    LightingAstronomyCategory[]
-  >([]);
+  const [selectedCategories, setSelectedCategories] = useState<CategoryValue[]>(
+    [],
+  );
   const [submittedViewpoints, setSubmittedViewpoints] = useState<
     SubmittedViewpoint[]
   >([]);
@@ -167,7 +166,7 @@ export function DiscoveryMap() {
   }, [dismissOnboarding, onboardingOpen]);
 
   const categoryFilteredViewpoints = useMemo(
-    () => filterViewpointsByLightingAstronomy(viewpoints, selectedCategories),
+    () => filterViewpointsByCategories(viewpoints, selectedCategories),
     [selectedCategories, viewpoints],
   );
   // Search and any attribute filters belong here, before the radius is applied.
@@ -179,7 +178,7 @@ export function DiscoveryMap() {
         `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
   }, [categoryFilteredViewpoints, search]);
-  function toggleCategory(category: LightingAstronomyCategory) {
+  function toggleCategory(category: CategoryValue) {
     setSelectedCategories((current) =>
       current.includes(category)
         ? current.filter((selectedCategory) => selectedCategory !== category)
@@ -199,6 +198,19 @@ export function DiscoveryMap() {
     (manualPin?.id === selected.id ? manualPin : undefined) ??
     visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
     visibleViewpoints[0];
+
+  const [directionsHref, setDirectionsHref] = useState(() =>
+    activeSelection
+      ? `https://www.google.com/maps/dir/?api=1&destination=${activeSelection.latitude}%2C${activeSelection.longitude}&travelmode=driving`
+      : ""
+  );
+
+  useEffect(() => {
+    if (!activeSelection) return;
+    setDirectionsHref(
+      getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)
+    );
+  }, [activeSelection]);
   const metadataName =
     auth.status === "signed-in" ? auth.user.user_metadata.display_name : null;
   const profileName =
@@ -438,7 +450,11 @@ export function DiscoveryMap() {
           </button>
           <button
             aria-expanded={filtersOpen}
-            className={filtersOpen ? "quiet-button active" : "quiet-button"}
+            className={
+              filtersOpen || selectedCategories.length > 0
+                ? "quiet-button active"
+                : "quiet-button"
+            }
             onClick={() => {
               setNearMeOpen(false);
               setFiltersOpen(!filtersOpen);
@@ -446,7 +462,11 @@ export function DiscoveryMap() {
             type="button"
           >
             <SlidersHorizontal aria-hidden="true" size={16} />
-            <span>Filters</span>
+            <span>
+              Filters
+              {selectedCategories.length > 0 &&
+                ` (${selectedCategories.length})`}
+            </span>
           </button>
           <span className="topbar-divider" />
           {auth.status === "signed-in" ? (
@@ -562,31 +582,33 @@ export function DiscoveryMap() {
 
       {filtersOpen && (
         <div className="filter-popover">
-          <div>
-            <strong>Lighting &amp; astronomy</strong>
-            <p>Find places for the light or event you want to see.</p>
-          </div>
-          <div className="filter-options">
-            {lightingAstronomyCategories.map((category) => (
-              <button
-                aria-pressed={selectedCategories.includes(category.value)}
-                key={category.value}
-                onClick={() => toggleCategory(category.value)}
-                type="button"
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-          <div className="filter-coming-soon">
-            <span>More categories coming soon</span>
-            <button disabled type="button">
-              Water
+          <p>Places must match every filter you select.</p>
+          {categoryGroups.map((group) => (
+            <fieldset className="filter-group" key={group.value}>
+              <legend>{group.label}</legend>
+              <div className="filter-options">
+                {group.categories.map((category) => (
+                  <button
+                    aria-pressed={selectedCategories.includes(category.value)}
+                    key={category.value}
+                    onClick={() => toggleCategory(category.value)}
+                    type="button"
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {selectedCategories.length > 0 && (
+            <button
+              className="filter-clear"
+              onClick={() => setSelectedCategories([])}
+              type="button"
+            >
+              Clear filters
             </button>
-            <button disabled type="button">
-              Forest
-            </button>
-          </div>
+          )}
         </div>
       )}
 
@@ -646,25 +668,25 @@ export function DiscoveryMap() {
             <div className="empty-search">
               <Search size={18} />
               <p>
-                {!origin
-                  ? "No places match that search."
-                  : search.trim()
+                {origin
+                  ? search.trim() || selectedCategories.length > 0
                     ? `No matching places within ${radius} miles.`
-                    : `No places within ${radius} miles.`}
+                    : `No places within ${radius} miles.`
+                  : selectedCategories.length > 0
+                    ? "No places match all of your filters."
+                    : "No places match that search."}
               </p>
-              {search.trim() ? (
-                <>
-                  <button type="button" onClick={() => setSearch("")}>
-                    Clear search
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategories([])}
-                  >
-                    Clear filters
-                  </button>
-                </>
-              ) : (
+              {search.trim() && (
+                <button type="button" onClick={() => setSearch("")}>
+                  Clear search
+                </button>
+              )}
+              {selectedCategories.length > 0 && (
+                <button type="button" onClick={() => setSelectedCategories([])}>
+                  Clear filters
+                </button>
+              )}
+              {origin && (
                 <button type="button" onClick={() => setOrigin(null)}>
                   Clear Near Me
                 </button>
@@ -839,7 +861,7 @@ export function DiscoveryMap() {
                   <a
                     aria-label={`Get directions to ${activeSelection.name}`}
                     className="round-arrow directions-arrow"
-                    href={getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)}
+                    href={directionsHref}
                     rel="noopener noreferrer"
                     target="_blank"
                     title="Get directions"

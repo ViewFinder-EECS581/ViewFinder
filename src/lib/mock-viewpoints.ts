@@ -20,7 +20,7 @@ export type Viewpoint = {
   tags?: string[];
 };
 
-export const mockViewpoints: Viewpoint[] = [
+const sampleViewpoints: Viewpoint[] = [
   {
     id: "massachusetts-street",
     name: "Massachusetts Street",
@@ -42,6 +42,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A riverside pause beneath the open Kansas sky.",
     image:
       "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=720&q=85",
+    categories: ["river"],
     lightingAstronomy: ["sunrise", "sunset", "moonrise", "seasonal-events"],
     tags: ["water"],
   },
@@ -54,6 +55,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A calm pocket of water on the hilltop campus.",
     image:
       "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=720&q=85",
+    categories: ["lake"],
     lightingAstronomy: ["sunrise", "sunset", "moonrise"],
     tags: ["water"],
   },
@@ -66,6 +68,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "A quiet trail through prairie and woodland.",
     image:
       "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=720&q=85",
+    categories: ["forest", "prairie"],
     lightingAstronomy: ["sunrise", "sunset", "dark-sky", "seasonal-events"],
     tags: ["forest"],
   },
@@ -78,6 +81,7 @@ export const mockViewpoints: Viewpoint[] = [
     note: "Big-sky shoreline a short drive west of town.",
     image:
       "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=720&q=85",
+    categories: ["lake"],
     lightingAstronomy: [
       "sunrise",
       "sunset",
@@ -88,3 +92,12 @@ export const mockViewpoints: Viewpoint[] = [
     tags: ["water"],
   },
 ];
+
+// Filters and the detail page read `categories`, as saved viewpoints do.
+export const mockViewpoints: Viewpoint[] = sampleViewpoints.map((viewpoint) => ({
+  ...viewpoint,
+  categories: [
+    ...(viewpoint.categories ?? []),
+    ...(viewpoint.lightingAstronomy ?? []),
+  ],
+}));

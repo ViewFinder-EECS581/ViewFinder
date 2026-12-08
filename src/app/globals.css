@@ -1238,16 +1238,12 @@ a {
   border-radius: 5px;
   background: #fff;
   box-shadow: var(--shadow);
-}
-
-.filter-popover strong {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
-  font-weight: 400;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
 }
 
 .filter-popover p {
-  margin: 6px 0 13px;
+  margin: 0 0 12px;
   color: #879084;
   font-size: 10px;
 }
@@ -1278,33 +1274,26 @@ a {
   color: var(--green-dark);
 }
 
-.filter-coming-soon {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
+.filter-group {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
 }
 
-.filter-coming-soon > span {
-  width: 100%;
-  color: #879084;
-  font-size: 10px;
+.filter-group legend {
+  margin-bottom: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
 }
 
-.filter-coming-soon button {
-  padding: 6px 8px;
-  border: 1px solid #e3e8e0;
-  border-radius: 3px;
-  background: #f8faf6;
-  color: #879084;
-  cursor: not-allowed;
-  font-size: 10px;
-}
-
-.filter-options button:disabled {
-  color: #879084;
-  cursor: not-allowed;
+.filter-clear {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 11px;
+  text-decoration: underline;
 }
 
 .near-me-panel {
