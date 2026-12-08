@@ -48,6 +48,7 @@ type BaseMapProps = {
   mapRef?: Ref<MapRef>;
   children?: ReactNode;
   label?: string;
+  onClick?: (event: MapLayerMouseEvent) => void;
   onContextMenu?: (event: MapLayerMouseEvent) => void;
 };
 
@@ -59,6 +60,7 @@ export function BaseMap({
   mapRef,
   children,
   label = "Interactive map",
+  onClick,
   onContextMenu,
 }: BaseMapProps) {
   return (
@@ -67,6 +69,7 @@ export function BaseMap({
       locale={{ "Map.Title": label }}
       initialViewState={{ ...center, zoom, pitch, bearing }}
       mapStyle={mapStyle}
+      onClick={onClick}
       onContextMenu={onContextMenu}
       maxPitch={65}
       minZoom={3}
