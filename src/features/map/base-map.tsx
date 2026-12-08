@@ -6,7 +6,7 @@ import Map, {
   type LayerProps,
   type MapRef,
 } from "react-map-gl/maplibre";
-import type { FilterSpecification } from "maplibre-gl";
+import type { FilterSpecification, MapLayerMouseEvent } from "maplibre-gl";
 
 const mapStyle =
   process.env.NEXT_PUBLIC_MAP_STYLE_URL ??
@@ -48,6 +48,7 @@ type BaseMapProps = {
   mapRef?: Ref<MapRef>;
   children?: ReactNode;
   label?: string;
+  onContextMenu?: (event: MapLayerMouseEvent) => void;
 };
 
 export function BaseMap({
@@ -58,6 +59,7 @@ export function BaseMap({
   mapRef,
   children,
   label = "Interactive map",
+  onContextMenu,
 }: BaseMapProps) {
   return (
     <Map
@@ -65,6 +67,7 @@ export function BaseMap({
       locale={{ "Map.Title": label }}
       initialViewState={{ ...center, zoom, pitch, bearing }}
       mapStyle={mapStyle}
+      onContextMenu={onContextMenu}
       maxPitch={65}
       minZoom={3}
       reuseMaps

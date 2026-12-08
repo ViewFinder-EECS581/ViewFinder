@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateViewpointInput } from "@/lib/validation/viewpoint";
+import { isCategoryValue } from "@/lib/categories";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -175,6 +176,15 @@ export async function POST(request: Request) {
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(body.capturedAt)
       ? body.capturedAt
       : null;
+  const requestedCategories = body.categories ?? [];
+  if (
+    !Array.isArray(requestedCategories) ||
+    requestedCategories.length > 17 ||
+    !requestedCategories.every(isCategoryValue) ||
+    new Set(requestedCategories).size !== requestedCategories.length
+  ) {
+    return Response.json({ error: "Choose valid categories." }, { status: 400 });
+  }
   const displayName = user.user_metadata?.display_name;
   const creator =
     typeof displayName === "string" && displayName.trim()
@@ -219,8 +229,27 @@ export async function POST(request: Request) {
     );
   }
 
+  if (requestedCategories.length > 0) {
+    const { error: categoryError } = await supabase.from("viewpoint_categories").insert(
+      requestedCategories.map((category_value) => ({ viewpoint_id: data.id, category_value })),
+    );
+    if (categoryError) {
+      console.error("Could not save viewpoint categories:", categoryError.message);
+      await supabase.from("viewpoints").delete().eq("id", data.id);
+      const { error: cleanupError } = await supabase.storage.from(bucket).remove([mediaPath]);
+      return Response.json(
+        {
+          error: cleanupError
+            ? "The categories could not be saved, and the uploaded media could not be removed."
+            : "The viewpoint categories could not be saved. Check the Supabase database setup.",
+        },
+        { status: 503 },
+      );
+    }
+  }
+
   return Response.json(
-    { viewpoint: toViewpoint(data as StoredViewpoint, supabase) },
+    { viewpoint: { ...toViewpoint(data as StoredViewpoint, supabase), categories: requestedCategories } },
     { status: 201 },
   );
 }

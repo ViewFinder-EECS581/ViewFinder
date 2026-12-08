@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type FormEvent,
 } from "react";
 import { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import Link from "next/link";
@@ -20,10 +21,10 @@ import {
   MapPin,
   Menu,
   Navigation,
+  Pencil,
   Search,
   SlidersHorizontal,
   Sparkles,
-  Video,
   X,
 } from "lucide-react";
 import {
@@ -39,7 +40,9 @@ import {
 } from "@/lib/viewpoint-store";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
-import { isVideoMediaUrl } from "@/features/viewpoints/detail-model";
+import { formatCoordinates } from "@/features/viewpoints/detail-model";
+import { categoriesForValues, categoryGroups } from "@/lib/categories";
+import { PHOTO_ACCEPT, getFriendlyUploadError } from "@/features/upload/upload-service";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
@@ -69,6 +72,11 @@ export function DiscoveryMap() {
   const router = useRouter();
   const auth = useAuthSession();
   const [selected, setSelected] = useState<Viewpoint>(mockViewpoints[0]);
+  const [manualPin, setManualPin] = useState<Viewpoint | null>(null);
+  const [manualPinEditing, setManualPinEditing] = useState(false);
+  const [manualPinPhoto, setManualPinPhoto] = useState<File | null>(null);
+  const [manualPinSubmitting, setManualPinSubmitting] = useState(false);
+  const [manualPinError, setManualPinError] = useState("");
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -188,11 +196,9 @@ export function DiscoveryMap() {
   const mapViewpoints = nearbyViewpoints ?? filteredViewpoints;
   // Never leave the card on a place that Near Me has excluded.
   const activeSelection: Viewpoint | undefined =
+    (manualPin?.id === selected.id ? manualPin : undefined) ??
     visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
     visibleViewpoints[0];
-  const selectedIsVideo = activeSelection
-    ? isVideoMediaUrl(activeSelection.image)
-    : false;
   const metadataName =
     auth.status === "signed-in" ? auth.user.user_metadata.display_name : null;
   const profileName =
@@ -237,6 +243,88 @@ export function DiscoveryMap() {
       duration: 900,
     });
     closeList();
+  }
+
+  function placeManualPin(longitude: number, latitude: number) {
+    const pin: Viewpoint = {
+      id: `manual-${Date.now()}`,
+      name: "",
+      area: "Manually placed pin",
+      latitude,
+      longitude,
+      note: "",
+      image: "",
+      categories: [],
+    };
+    setManualPin(pin);
+    setManualPinPhoto(null);
+    setManualPinError("");
+    setManualPinSubmitting(false);
+    setManualPinEditing(true);
+    setSelected(pin);
+    setListOpen(false);
+    setFiltersOpen(false);
+    setNearMeOpen(false);
+  }
+
+  async function submitManualPin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!manualPin || !manualPinPhoto) {
+      setManualPinError("Choose a photo to submit this pin.");
+      return;
+    }
+
+    setManualPinSubmitting(true);
+    setManualPinError("");
+    try {
+      const uploadData = new FormData();
+      uploadData.append("media", manualPinPhoto);
+      const uploadResponse = await fetch("/api/upload", {
+        method: "POST",
+        body: uploadData,
+      });
+      const uploaded = await uploadResponse.json() as {
+        path?: string;
+        error?: string;
+      };
+      if (!uploadResponse.ok || !uploaded.path) {
+        throw new Error(uploaded.error ?? "The photo upload failed.");
+      }
+
+      const title = manualPin.name.trim();
+      const saveResponse = await fetch("/api/viewpoints", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: {
+            type: "doc",
+            content: [{
+              type: "paragraph",
+              content: [{ type: "text", text: `Photo submitted for ${title}.` }],
+            }],
+          },
+          latitude: manualPin.latitude,
+          longitude: manualPin.longitude,
+          mediaPath: uploaded.path,
+          photoName: manualPinPhoto.name,
+          categories: manualPin.categories ?? [],
+        }),
+      });
+      const saved = await saveResponse.json() as {
+        viewpoint?: { id: string };
+        error?: string;
+      };
+      if (!saveResponse.ok || !saved.viewpoint?.id) {
+        throw new Error(saved.error ?? "The viewpoint could not be saved.");
+      }
+
+      router.push(`/viewpoints/${saved.viewpoint.id}`);
+    } catch (error) {
+      setManualPinError(getFriendlyUploadError(error));
+    } finally {
+      setManualPinSubmitting(false);
+    }
   }
 
   async function handleSignOut() {
@@ -406,6 +494,10 @@ export function DiscoveryMap() {
         pitch={initialMapView.pitch}
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
+        onContextMenu={(event) => {
+          event.originalEvent.preventDefault();
+          placeManualPin(event.lngLat.lng, event.lngLat.lat);
+        }}
       >
         {origin && (
           <Marker latitude={origin.latitude} longitude={origin.longitude}>
@@ -441,6 +533,28 @@ export function DiscoveryMap() {
             </Marker>
           );
         })}
+        {manualPin && (
+          <Marker
+            anchor="bottom"
+            latitude={manualPin.latitude}
+            longitude={manualPin.longitude}
+            onClick={(event) => {
+              event.originalEvent.stopPropagation();
+              setSelected(manualPin);
+              setManualPinEditing(!manualPin.name);
+            }}
+          >
+            <button
+              aria-label={manualPin.name ? `View pin ${manualPin.name}` : "Manually placed pin"}
+              className={activeSelection?.id === manualPin.id ? "map-marker selected" : "map-marker"}
+              onClick={(event) => event.stopPropagation()}
+              title={manualPin.name || "Manually placed pin"}
+              type="button"
+            >
+              <MapPin aria-hidden="true" size={18} />
+            </button>
+          </Marker>
+        )}
         <div className="map-navigation">
           <NavigationControl showCompass={false} visualizePitch />
         </div>
@@ -602,51 +716,140 @@ export function DiscoveryMap() {
 
       {activeSelection && (
         <section
-          aria-label={`Selected viewpoint: ${activeSelection.name}`}
+          aria-label={manualPin?.id === activeSelection.id ? "Manually placed pin summary" : `Selected viewpoint: ${activeSelection.name}`}
           className={listOpen ? "selected-card mobile-hidden" : "selected-card"}
         >
-          <div
-            aria-hidden="true"
-            className={selectedIsVideo ? "selected-image selected-video" : "selected-image"}
-            style={selectedIsVideo ? undefined : { backgroundImage: `url("${activeSelection.image}")` }}
-          >
-            {selectedIsVideo ? (
-              <span className="image-tag">
-                <Video size={13} />
-                Video
-              </span>
-            ) : (
-              <span className="image-tag">
-                <Compass size={13} />
-                Worth the detour
-              </span>
-            )}
-          </div>
-          <div className="selected-content">
-            <div className="selected-copy">
-              <span className="eyebrow">{activeSelection.area}</span>
-              <h2>{activeSelection.name}</h2>
-              <p>{activeSelection.note}</p>
+          {manualPin?.id === activeSelection.id && manualPinEditing ? (
+            <form
+              className="manual-pin-form"
+              onSubmit={submitManualPin}
+            >
+              <label>
+                <span>Title</span>
+                <input
+                  autoFocus
+                  disabled={manualPinSubmitting}
+                  maxLength={80}
+                  onChange={(event) => setManualPin((pin) => pin ? { ...pin, name: event.target.value } : pin)}
+                  placeholder="Name this pin"
+                  required
+                  value={manualPin.name}
+                />
+              </label>
+              <p className="manual-pin-coordinates">
+                <span>Coordinates</span>
+                {formatCoordinates(manualPin.latitude, manualPin.longitude)}
+              </p>
+              <label>
+                <span>Photo</span>
+                <input
+                  accept={PHOTO_ACCEPT}
+                  disabled={manualPinSubmitting}
+                  onChange={(event) => setManualPinPhoto(event.target.files?.[0] ?? null)}
+                  required
+                  type="file"
+                />
+                {manualPinPhoto && <small>{manualPinPhoto.name}</small>}
+              </label>
+              <div className="manual-pin-category-groups">
+                {categoryGroups.map((group) => (
+                  <fieldset className="manual-pin-category-group" key={group.value}>
+                    <legend>{group.label}</legend>
+                    <div className="manual-pin-category-options">
+                      {group.categories.map((category) => {
+                        const checked = manualPin.categories?.includes(category.value) ?? false;
+                        return (
+                          <label key={category.value}>
+                            <input
+                              checked={checked}
+                              disabled={manualPinSubmitting}
+                              onChange={() => setManualPin((pin) => {
+                                if (!pin) return pin;
+                                const current = pin.categories ?? [];
+                                return {
+                                  ...pin,
+                                  categories: checked
+                                    ? current.filter((value) => value !== category.value)
+                                    : [...current, category.value],
+                                };
+                              })}
+                              type="checkbox"
+                            />
+                            <span>{category.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+              {manualPinError && <p className="form-error" role="alert">{manualPinError}</p>}
+              <button className="manual-pin-submit" disabled={manualPinSubmitting} type="submit">
+                {manualPinSubmitting ? "Submitting photo…" : "Submit photo"}
+              </button>
+            </form>
+          ) : (
+            <div className="selected-content">
+              <div className="selected-copy">
+                <h2>{activeSelection.name}</h2>
+                <p>{formatCoordinates(activeSelection.latitude, activeSelection.longitude)}</p>
+                {manualPin?.id === activeSelection.id && manualPin.categories?.length ? (
+                  <ul className="viewpoint-category-list" aria-label="Pin categories">
+                    {categoriesForValues(manualPin.categories).map(({ value, label }) => (
+                      <li key={value}>{label}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+              {manualPin?.id === activeSelection.id ? (
+                <div className="manual-pin-actions">
+                  <button
+                    aria-label="Edit manually placed pin"
+                    className="round-arrow"
+                    onClick={() => setManualPinEditing(true)}
+                    title="Edit pin"
+                    type="button"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    aria-label="Remove manually placed pin"
+                    className="round-arrow"
+                    onClick={() => {
+                      setManualPin(null);
+                      setManualPinEditing(false);
+                      setSelected(visibleViewpoints[0] ?? mockViewpoints[0]);
+                    }}
+                    title="Remove pin"
+                    type="button"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Link
+                    aria-label={`Open ${activeSelection.name} detail`}
+                    className="round-arrow"
+                    href={`/viewpoints/${activeSelection.id}`}
+                    title="Open viewpoint detail"
+                  >
+                    <ArrowUpRight size={18} />
+                  </Link>
+                  <a
+                    aria-label={`Get directions to ${activeSelection.name}`}
+                    className="round-arrow directions-arrow"
+                    href={getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    title="Get directions"
+                  >
+                    <Navigation aria-hidden="true" size={16} />
+                  </a>
+                </>
+              )}
             </div>
-            <Link
-              aria-label={`Open ${activeSelection.name} detail`}
-              className="round-arrow"
-              href={`/viewpoints/${activeSelection.id}`}
-              title="Open viewpoint detail"
-            >
-              <ArrowUpRight size={18} />
-            </Link>
-            <a
-              aria-label={`Get directions to ${activeSelection.name}`}
-              className="round-arrow directions-arrow"
-              href={getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)}
-              rel="noopener noreferrer"
-              target="_blank"
-              title="Get directions"
-            >
-              <Navigation aria-hidden="true" size={16} />
-            </a>
-          </div>
+          )}
         </section>
       )}
 
@@ -683,7 +886,7 @@ export function DiscoveryMap() {
 
       <div className="map-caption">
         <ListFilter aria-hidden="true" size={13} />
-        <span>Small finds, close to home</span>
+        <span>Right-click the map to drop a pin</span>
       </div>
     </main>
   );

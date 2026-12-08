@@ -5,6 +5,7 @@ import {
 } from "../features/viewpoints/rich-text";
 import { createSupabaseBrowserClient } from "./supabase/client";
 import type { Json } from "./supabase/database.types";
+import { categoriesForValues } from "./categories";
 
 export type ViewpointMediaType = "image" | "video";
 
@@ -32,6 +33,7 @@ export type ViewpointRow = {
   creator: string | null;
   captured_at: string | null;
   created_at: string;
+  categories?: { category_value: string }[];
 };
 
 const VIEWPOINT_COLUMNS =
@@ -39,6 +41,24 @@ const VIEWPOINT_COLUMNS =
 
 function fromRow(row: ViewpointRow): SubmittedViewpoint {
   return mapViewpointRow(row, row.image_url);
+}
+
+async function attachCategories(rows: ViewpointRow[]): Promise<ViewpointRow[]> {
+  if (rows.length === 0) return rows;
+  const { data, error } = await createSupabaseBrowserClient()
+    .from("viewpoint_categories")
+    .select("viewpoint_id,category_value")
+    .in("viewpoint_id", rows.map(({ id }) => id));
+  if (error) throw new Error(`Could not load viewpoint categories: ${error.message}`);
+
+  const byViewpoint = new Map<string, { category_value: string }[]>();
+  for (const item of data ?? []) {
+    byViewpoint.set(item.viewpoint_id, [
+      ...(byViewpoint.get(item.viewpoint_id) ?? []),
+      { category_value: item.category_value },
+    ]);
+  }
+  return rows.map((row) => ({ ...row, categories: byViewpoint.get(row.id) ?? [] }));
 }
 
 export function mapViewpointRow(
@@ -62,6 +82,11 @@ export function mapViewpointRow(
     creator: row.creator ?? undefined,
     capturedAt: row.captured_at ?? undefined,
     createdAt: row.created_at,
+    categories: categoriesForValues((row.categories ?? []).map(({ category_value }) => category_value))
+      .map(({ value }) => value),
+    lightingAstronomy: categoriesForValues((row.categories ?? []).map(({ category_value }) => category_value))
+      .filter(({ group }) => group === "lighting-astronomy")
+      .map(({ value }) => value as never),
   };
 }
 
@@ -78,7 +103,7 @@ export async function fetchSubmittedViewpoints(): Promise<SubmittedViewpoint[]> 
     throw new Error("Supabase returned no viewpoint data.");
   }
 
-  return data.map(fromRow);
+  return (await attachCategories(data as ViewpointRow[])).map(fromRow);
 }
 
 export async function fetchSubmittedViewpoint(
@@ -94,7 +119,7 @@ export async function fetchSubmittedViewpoint(
     throw new Error(`Could not load viewpoint: ${error.message}`);
   }
 
-  return data ? fromRow(data) : undefined;
+  return data ? fromRow((await attachCategories([data as ViewpointRow]))[0]) : undefined;
 }
 
 export function getAllViewpoints(
