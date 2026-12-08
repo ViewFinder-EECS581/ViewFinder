@@ -7,7 +7,7 @@
 | Layer                   | Choice                          | Notes                                                                                                                                                                  |
 | ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Framework**           | Next.js (App Router) + React    | Next.js 16 is the current major version. MapLibre's worker bundling needs Next.js 15 or later.                                                                         |
-| **Language**            | TypeScript (strict)             | Local database types track the `public.viewpoints` schema                                                                                                               |
+| **Language**            | TypeScript (strict)             | Local database types track the `public.viewpoints` schema                                                                                                              |
 | **Styling**             | Tailwind CSS v4                 | Theme tokens live in CSS, with no `tailwind.config` file                                                                                                               |
 | **UI components**       | shadcn/ui (Radix-based)         | Components are copied into the repo, so the team owns the code. Neutral base color for a minimalist look. Initialize with `npx shadcn@latest init`                     |
 | **Database**            | Supabase Postgres               | Schema changes go through Supabase CLI migrations committed to the repo. RLS enforces who can read and write                                                           |
@@ -16,7 +16,7 @@
 | **Map engine**          | MapLibre GL JS via react-map-gl | Import from `react-map-gl/maplibre`, which supports maplibre-gl 4 or later. Map components must be client components.                                                  |
 | **Map tiles and style** | OpenFreeMap                     | Free OpenStreetMap vector tiles with no API key and no signup. The Liberty style includes 3D buildings by default, while Bright does not. Keep the style URL in config |
 | **3D buildings**        | `fill-extrusion` layer          | Driven by the building height properties in the tile data                                                                                                              |
-| **Hosting**             | Vercel                          | Hobby is a free option for eligible personal/non-commercial projects; check current limits and account eligibility before launch.                                        |
+| **Hosting**             | Vercel                          | Hobby is a free option for eligible personal/non-commercial projects; check current limits and account eligibility before launch.                                      |
 
 ## Details to add to your docs
 
@@ -52,6 +52,18 @@
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
 The `viewpoints` Storage bucket is public for photo viewing. Its insert policy limits authenticated uploads to each user’s own user-ID folder. The `viewpoints` table permits public reads and authenticated inserts for the signed-in owner. RLS remains the access-control boundary; do not expose a Supabase secret key in client code or commit `.env.local`.
+
+## Seed sample viewpoints
+
+The repeatable seed script adds the five Lawrence sample viewpoints listed in [`seed-data/viewpoints.json`](./seed-data/viewpoints.json), with their photos and category links. The photos in [`seed-data/photos/`](./seed-data/photos/) are the existing mock-viewpoint images, distributed under the [Unsplash License](https://unsplash.com/license). You may replace them with team photos or other images you have permission to publish; keep the filenames from the JSON or update the matching `photo` values. The bucket is public, so only use images cleared for public display.
+
+When a saved viewpoint matches a mock by title and coordinates, the map/list uses the saved record and its uploaded photo rather than showing both copies.
+
+1. Apply the migrations in `supabase/migrations/` to your Supabase project and confirm the public `viewpoints` bucket and owner-write RLS policies are active.
+2. Create or choose a Supabase Auth user for seeding. Copy `.env.example` to `.env.local`, then set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SEED_EMAIL`, and `SUPABASE_SEED_PASSWORD`. Keep `.env.local` private; do not use a secret/service-role key.
+3. Install dependencies if needed, then run `npm run seed:viewpoints`. The script signs in as that user and inserts only through the existing authenticated RLS policies.
+
+Each configured viewpoint has a stable ID and storage path. Existing seeded rows are left unchanged, while missing category links are added; the script never deletes records or replaces uploaded objects. Rerunning the command is safe, including after an interrupted run. After seeding, open the app’s map and list views to verify the public records and photos. To use personal photos, teammates need to supply and authorize the files before running the script.
 
 ## Deploy to Vercel
 
