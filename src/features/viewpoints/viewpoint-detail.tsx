@@ -18,10 +18,11 @@ import {
   getCreatorName,
   getDetailImageUrl,
   getPhotoAltText,
+  getViewpointImages,
   isVideoMediaUrl,
   normalizeViewpointId,
 } from "@/features/viewpoints/detail-model";
-import { getCreatorProfileSlug } from "@/features/profile/profile-model";
+import { MediaGallery } from "@/features/viewpoints/media-gallery";
 
 function DetailHeader() {
   return (
@@ -34,59 +35,6 @@ function DetailHeader() {
       </Link>
       <Link className="upload-back" href="/map"><ArrowLeft size={16} aria-hidden="true" /> Back to map</Link>
     </header>
-  );
-}
-
-function ViewpointMedia({
-  alt,
-  src,
-  isVideo,
-}: {
-  alt: string;
-  src: string;
-  isVideo: boolean;
-}) {
-  const [mediaLoaded, setMediaLoaded] = useState(false);
-  const [mediaFailed, setMediaFailed] = useState(false);
-
-  return (
-    <div className="detail-image-wrap" aria-busy={!mediaLoaded && !mediaFailed}>
-      {!mediaLoaded && !mediaFailed && (
-        <div className="detail-image-loading" role="status">
-          Loading {isVideo ? "video" : "photo"}…
-        </div>
-      )}
-      {mediaFailed ? (
-        <div className="detail-image-error" role="alert">
-          <MapPin size={22} aria-hidden="true" />
-          <span>The media couldn&apos;t be loaded.</span>
-        </div>
-      ) : (
-        isVideo ? (
-          <video
-            aria-label={alt}
-            className={mediaLoaded ? "detail-image loaded" : "detail-image"}
-            controls
-            playsInline
-            preload="metadata"
-            src={src}
-            onLoadedData={() => setMediaLoaded(true)}
-            onError={() => setMediaFailed(true)}
-          />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className={mediaLoaded ? "detail-image loaded" : "detail-image"}
-            src={src}
-            alt={alt}
-            decoding="async"
-            fetchPriority="high"
-            onLoad={() => setMediaLoaded(true)}
-            onError={() => setMediaFailed(true)}
-          />
-        )
-      )}
-    </div>
   );
 }
 
@@ -200,33 +148,30 @@ export function ViewpointDetail({ id }: { id: string }) {
   const mediaAlt = isVideo
     ? `Video of ${viewpoint.name}, a viewpoint in ${viewpoint.area}`
     : getPhotoAltText(viewpoint);
+  const images = getViewpointImages(viewpoint);
+  const galleryItems = images.map((image, index) => ({
+    src: getDetailImageUrl(image),
+    thumbnail: image,
+    alt: images.length > 1 ? `${mediaAlt} (${index + 1} of ${images.length})` : mediaAlt,
+    isVideo: isVideoMediaUrl(image),
+  }));
   const categoryLabels = categoriesForValues(viewpoint.categories ?? []).map(({ label }) => label);
 
   return (
     <main className="detail-shell">
       <DetailHeader />
       <article className="detail-layout" aria-labelledby="viewpoint-title">
-        <ViewpointMedia
-          key={viewpoint.image}
-          alt={mediaAlt}
-          isVideo={isVideo}
-          src={getDetailImageUrl(viewpoint.image)}
+        <MediaGallery
+          key={viewpoint.id}
+          items={galleryItems}
+          label={`Photos of ${viewpoint.name}`}
         />
         <div className="detail-copy">
           <p className="eyebrow">{viewpoint.area}</p>
           <h1 id="viewpoint-title">{viewpoint.name}</h1>
           <p className="detail-creator">
             <UserRound size={15} aria-hidden="true" />
-            {"creator" in viewpoint && viewpoint.creator?.trim() ? (
-              <span>
-                Shared by{" "}
-                <Link href={`/profiles/${getCreatorProfileSlug(viewpoint.creator)}`}>
-                  <strong>{creator}</strong>
-                </Link>
-              </span>
-            ) : (
-              <span>Shared by <strong>{creator}</strong></span>
-            )}
+            <span>Shared by <strong>{creator}</strong></span>
           </p>
           {capturedAt && (
             <p className="detail-captured">
