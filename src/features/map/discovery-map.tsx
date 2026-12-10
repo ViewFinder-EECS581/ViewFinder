@@ -66,6 +66,8 @@ const initialMapView = {
   bearing: -18,
 };
 
+const emptySubscribe = () => () => {};
+
 export function DiscoveryMap() {
   const mapRef = useRef<MapRef>(null);
   const router = useRouter();
@@ -198,19 +200,18 @@ export function DiscoveryMap() {
     (manualPin?.id === selected.id ? manualPin : undefined) ??
     visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
     visibleViewpoints[0];
-
-  const [directionsHref, setDirectionsHref] = useState(() =>
-    activeSelection
-      ? `https://www.google.com/maps/dir/?api=1&destination=${activeSelection.latitude}%2C${activeSelection.longitude}&travelmode=driving`
-      : ""
-  );
-
-  useEffect(() => {
-    if (!activeSelection) return;
-    setDirectionsHref(
-      getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)
+    
+    const isClient = useSyncExternalStore(
+      emptySubscribe,
+      () => true,
+      () => false,
     );
-  }, [activeSelection]);
+    
+    const directionsHref = !activeSelection
+      ? ""
+      : isClient
+        ? getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)
+        : `https://www.google.com/maps/dir/?api=1&destination=${activeSelection.latitude}%2C${activeSelection.longitude}&travelmode=driving`;
   const metadataName =
     auth.status === "signed-in" ? auth.user.user_metadata.display_name : null;
   const profileName =
