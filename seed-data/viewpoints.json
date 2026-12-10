@@ -1,0 +1,66 @@
+[
+  {
+    "id": "0d0013a8-07a1-4d33-91a6-2a5518200001",
+    "title": "Massachusetts Street",
+    "area": "Downtown · Lawrence",
+    "latitude": 38.9497772,
+    "longitude": -95.2359095,
+    "description": "A slow stroll past the heart of downtown.",
+    "photo": "massachusetts-street.jpg",
+    "categories": ["city-lights"]
+  },
+  {
+    "id": "0d0013a8-07a1-4d33-91a6-2a5518200002",
+    "title": "Burcham Park",
+    "area": "Kansas River · Lawrence",
+    "latitude": 38.9799457,
+    "longitude": -95.2413074,
+    "description": "A riverside pause beneath the open Kansas sky.",
+    "photo": "burcham-park.jpg",
+    "categories": ["river", "sunrise", "sunset", "moonrise", "seasonal-events"]
+  },
+  {
+    "id": "0d0013a8-07a1-4d33-91a6-2a5518200003",
+    "title": "Potter Lake",
+    "area": "KU Campus · Lawrence",
+    "latitude": 38.9603032,
+    "longitude": -95.2486305,
+    "description": "A calm pocket of water on the hilltop campus.",
+    "photo": "potter-lake.jpg",
+    "categories": ["lake", "sunrise", "sunset", "moonrise"]
+  },
+  {
+    "id": "0d0013a8-07a1-4d33-91a6-2a5518200004",
+    "title": "Prairie Park Nature Center",
+    "area": "Prairie Park · Lawrence",
+    "latitude": 38.9330757,
+    "longitude": -95.2155032,
+    "description": "A quiet trail through prairie and woodland.",
+    "photo": "prairie-park.jpg",
+    "categories": [
+      "forest",
+      "prairie",
+      "sunrise",
+      "sunset",
+      "dark-sky",
+      "seasonal-events"
+    ]
+  },
+  {
+    "id": "0d0013a8-07a1-4d33-91a6-2a5518200005",
+    "title": "Clinton State Park",
+    "area": "Clinton Lake · Douglas County",
+    "latitude": 38.9381278,
+    "longitude": -95.3687087,
+    "description": "Big-sky shoreline a short drive west of town.",
+    "photo": "clinton-state-park.jpg",
+    "categories": [
+      "lake",
+      "sunrise",
+      "sunset",
+      "moonrise",
+      "dark-sky",
+      "seasonal-events"
+    ]
+  }
+]

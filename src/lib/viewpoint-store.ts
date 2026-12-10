@@ -149,7 +149,16 @@ export async function fetchSubmittedViewpoint(
 export function getAllViewpoints(
   submitted: SubmittedViewpoint[] = [],
 ): (Viewpoint | SubmittedViewpoint)[] {
-  return [...mockViewpoints, ...submitted];
+  const mocksWithoutSubmittedCopies = mockViewpoints.filter(
+    (mock) =>
+      !submitted.some(
+        (viewpoint) =>
+          viewpoint.name === mock.name &&
+          viewpoint.latitude === mock.latitude &&
+          viewpoint.longitude === mock.longitude,
+      ),
+  );
+  return [...mocksWithoutSubmittedCopies, ...submitted];
 }
 
 export function getMockViewpoint(id: string): Viewpoint | undefined {

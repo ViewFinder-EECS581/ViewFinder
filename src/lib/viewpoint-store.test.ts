@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mapViewpointRow } from "./viewpoint-store";
+import { mockViewpoints } from "./mock-viewpoints";
+import { getAllViewpoints, mapViewpointRow } from "./viewpoint-store";
 
 describe("viewpoint database mapping", () => {
   it("maps stored metadata and rich text into a displayable viewpoint", () => {
@@ -43,6 +44,44 @@ describe("viewpoint database mapping", () => {
       photoName: "photo.webp",
       userId: "user-1",
     });
+  });
+
+  it("uses a persisted copy instead of showing the same mock viewpoint twice", () => {
+    const mock = mockViewpoints[0];
+    const submitted = mapViewpointRow(
+      {
+        id: "seeded-view",
+        user_id: "seed-user",
+        title: mock.name,
+        area: mock.area,
+        latitude: mock.latitude,
+        longitude: mock.longitude,
+        description: { type: "doc", content: [] },
+        description_text: mock.note,
+        image_url: "https://example.test/seeded-photo.jpg",
+        media_path: "seed-user/seeded-view.jpg",
+        photo_name: "seeded-photo.jpg",
+        creator: "ViewFinder Sample Collection",
+        captured_at: null,
+        created_at: "2026-03-01T12:00:00.000Z",
+      },
+      "https://example.test/seeded-photo.jpg",
+    );
+
+    const viewpoints = getAllViewpoints([submitted]);
+    const matching = viewpoints.filter(
+      (viewpoint) =>
+        viewpoint.name === mock.name &&
+        viewpoint.latitude === mock.latitude &&
+        viewpoint.longitude === mock.longitude,
+    );
+
+    expect(matching).toHaveLength(1);
+    expect(matching[0]).toMatchObject({
+      id: "seeded-view",
+      image: "https://example.test/seeded-photo.jpg",
+    });
+    expect(viewpoints).toHaveLength(mockViewpoints.length);
   });
 
   it("sanitizes stored rich text before rendering", () => {
