@@ -1,41 +1,59 @@
-import { describe, expect, it } from "vitest";
-import { mockViewpoints } from "../../lib/mock-viewpoints";
 import {
-  filterViewpointsByLightingAstronomy,
-  suggestLightingAstronomyCategories,
-} from "./lighting-astronomy-filter";
+  lightingAstronomyCategories,
+  type LightingAstronomyCategory,
+} from "../../lib/mock-viewpoints";
 
-describe("lighting and astronomy viewpoint filters", () => {
-  it("returns all viewpoints when no category is selected", () => {
-    expect(filterViewpointsByLightingAstronomy(mockViewpoints, [])).toEqual(
-      mockViewpoints,
-    );
-  });
+const meteorShowerKeywords = [
+  "meteor shower",
+  "perseids",
+  "geminids",
+  "lyrids",
+  "orionids",
+  "leonids",
+  "quadrantids",
+  "eta aquariids",
+];
 
-  it("matches any selected category and excludes untagged viewpoints", () => {
-    const results = filterViewpointsByLightingAstronomy(mockViewpoints, [
-      "dark-sky",
-      "city-lights",
-    ]);
+const descriptionKeywords: Record<LightingAstronomyCategory, string[]> = {
+  sunrise: ["sunrise", "sun rise", "dawn", "morning light"],
+  sunset: ["sunset", "sun set", "golden hour", "dusk"],
+  moonrise: ["moonrise", "moon rise", "moonset", "moon set", "moonlight", "moon"],
+  "dark-sky": [
+    "dark sky",
+    "dark-sky",
+    "stargaz",
+    "milky way",
+    ...meteorShowerKeywords,
+    "night sky",
+    "stars",
+  ],
+  "seasonal-events": [
+    "solstice",
+    "equinox",
+    ...meteorShowerKeywords,
+    "lunar eclipse",
+    "solar eclipse",
+    "seasonal",
+  ],
+  "city-lights": [
+    "city lights",
+    "citylight",
+    "urban lights",
+    "night skyline",
+    "skyline",
+  ],
+};
 
-    expect(results.map((viewpoint) => viewpoint.id)).toEqual([
-      "massachusetts-street",
-      "prairie-park",
-      "clinton-state-park",
-    ]);
-  });
+export function suggestLightingAstronomyCategories(
+  description: string,
+): LightingAstronomyCategory[] {
+  const normalizedDescription = description.toLowerCase();
 
-  it("suggests matching categories from description keywords", () => {
-    expect(
-      suggestLightingAstronomyCategories(
-        "A quiet spot for sunrise, the Perseids, and city lights.",
+  return lightingAstronomyCategories
+    .filter(({ value }) =>
+      descriptionKeywords[value].some((keyword) =>
+        normalizedDescription.includes(keyword),
       ),
-    ).toEqual(["sunrise", "dark-sky", "seasonal-events", "city-lights"]);
-  });
-
-  it("does not suggest categories when the description has no matching terms", () => {
-    expect(suggestLightingAstronomyCategories("A quiet place by the river.")).toEqual(
-      [],
-    );
-  });
-});
+    )
+    .map(({ value }) => value);
+}

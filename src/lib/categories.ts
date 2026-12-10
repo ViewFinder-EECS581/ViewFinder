@@ -5,7 +5,6 @@ export const categoryGroups = [
     categories: [
       { value: "river", label: "River" },
       { value: "lake", label: "Lake" },
-      { value: "ocean", label: "Ocean or sea" },
       { value: "waterfall", label: "Waterfall" },
       { value: "wetland", label: "Wetland" },
     ],

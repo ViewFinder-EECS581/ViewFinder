@@ -7,7 +7,6 @@ create table if not exists public.categories (
 insert into public.categories (value, label, group_key) values
   ('river', 'River', 'water-bodies'),
   ('lake', 'Lake', 'water-bodies'),
-  ('ocean', 'Ocean or sea', 'water-bodies'),
   ('waterfall', 'Waterfall', 'water-bodies'),
   ('wetland', 'Wetland', 'water-bodies'),
   ('mountain', 'Mountain', 'terrain'),
