@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateViewpointInput } from "@/lib/validation/viewpoint";
 import { isCategoryValue } from "@/lib/categories";
+import { parseMediaReferences } from "@/features/upload/upload-service";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -153,23 +154,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const mediaPath = body.mediaPath;
-  const photoName = body.photoName;
-  const pathParts = typeof mediaPath === "string" ? mediaPath.split("/") : [];
-  if (
-    typeof mediaPath !== "string" ||
-    pathParts.length !== 2 ||
-    pathParts[0] !== user.id ||
-    !/^[0-9a-f-]{36}\.(png|jpg|webp|mp4|webm)$/i.test(pathParts[1]) ||
-    typeof photoName !== "string" ||
-    !photoName.trim() ||
-    photoName.length > 255
-  ) {
+  // mediaPath/photoName is the cover; extraPhotos holds any further photos.
+  const extraPhotos = body.extraPhotos ?? [];
+  const media = Array.isArray(extraPhotos)
+    ? parseMediaReferences(
+        [{ mediaPath: body.mediaPath, photoName: body.photoName }, ...extraPhotos],
+        user.id,
+      )
+    : null;
+  if (!media) {
     return Response.json(
       { error: "The uploaded media reference is invalid." },
       { status: 400 },
     );
   }
+  const [{ mediaPath, photoName }] = media;
+  const mediaPaths = media.map((item) => item.mediaPath);
 
   const capturedAt =
     typeof body.capturedAt === "string" &&
@@ -204,7 +204,7 @@ export async function POST(request: Request) {
       description_text: validation.value.descriptionText,
       media_path: mediaPath,
       image_url: supabase.storage.from(bucket).getPublicUrl(mediaPath).data.publicUrl,
-      photo_name: photoName.trim(),
+      photo_name: photoName,
       creator,
       captured_at: capturedAt,
     })
@@ -215,7 +215,7 @@ export async function POST(request: Request) {
     console.error("Could not save Supabase viewpoint:", error.message);
     const { error: cleanupError } = await supabase.storage
       .from(bucket)
-      .remove([mediaPath]);
+      .remove(mediaPaths);
     if (cleanupError) {
       console.error("Could not clean up uploaded viewpoint media:", cleanupError.message);
     }
@@ -236,12 +236,37 @@ export async function POST(request: Request) {
     if (categoryError) {
       console.error("Could not save viewpoint categories:", categoryError.message);
       await supabase.from("viewpoints").delete().eq("id", data.id);
-      const { error: cleanupError } = await supabase.storage.from(bucket).remove([mediaPath]);
+      const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
       return Response.json(
         {
           error: cleanupError
             ? "The categories could not be saved, and the uploaded media could not be removed."
             : "The viewpoint categories could not be saved. Check the Supabase database setup.",
+        },
+        { status: 503 },
+      );
+    }
+  }
+
+  if (media.length > 1) {
+    const { error: imagesError } = await supabase.from("viewpoint_images").insert(
+      media.map((item, position) => ({
+        viewpoint_id: data.id,
+        image_url: supabase.storage.from(bucket).getPublicUrl(item.mediaPath).data.publicUrl,
+        media_path: item.mediaPath,
+        photo_name: item.photoName,
+        position,
+      })),
+    );
+    if (imagesError) {
+      console.error("Could not save viewpoint photos:", imagesError.message);
+      await supabase.from("viewpoints").delete().eq("id", data.id);
+      const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
+      return Response.json(
+        {
+          error: cleanupError
+            ? "The photos could not be saved, and the uploaded files could not be removed."
+            : "The viewpoint photos could not be saved. Check the Supabase database setup.",
         },
         { status: 503 },
       );

@@ -34,6 +34,7 @@ export type ViewpointRow = {
   captured_at: string | null;
   created_at: string;
   categories?: { category_value: string }[];
+  images?: { image_url: string; position: number }[];
 };
 
 const VIEWPOINT_COLUMNS =
@@ -61,6 +62,21 @@ async function attachCategories(rows: ViewpointRow[]): Promise<ViewpointRow[]> {
   return rows.map((row) => ({ ...row, categories: byViewpoint.get(row.id) ?? [] }));
 }
 
+// A failure here (for example, the migration has not been run yet) still leaves
+// the cover photo to show, so it does not fail the whole page.
+async function attachImages(row: ViewpointRow): Promise<ViewpointRow> {
+  const { data, error } = await createSupabaseBrowserClient()
+    .from("viewpoint_images")
+    .select("image_url,position")
+    .eq("viewpoint_id", row.id)
+    .order("position");
+  if (error) {
+    console.warn(`Could not load viewpoint photos: ${error.message}`);
+    return row;
+  }
+  return { ...row, images: data ?? [] };
+}
+
 export function mapViewpointRow(
   row: ViewpointRow,
   image: string,
@@ -77,6 +93,11 @@ export function mapViewpointRow(
     description,
     mediaType: /\.(mp4|webm)$/i.test(row.media_path) ? "video" : "image",
     image,
+    images: row.images?.length
+      ? [...row.images]
+          .sort((a, b) => a.position - b.position)
+          .map(({ image_url }) => image_url)
+      : undefined,
     photoName: row.photo_name,
     photoPath: row.media_path,
     creator: row.creator ?? undefined,
@@ -119,7 +140,10 @@ export async function fetchSubmittedViewpoint(
     throw new Error(`Could not load viewpoint: ${error.message}`);
   }
 
-  return data ? fromRow((await attachCategories([data as ViewpointRow]))[0]) : undefined;
+  if (!data) return undefined;
+
+  const [row] = await attachCategories([data as ViewpointRow]);
+  return fromRow(await attachImages(row));
 }
 
 export function getAllViewpoints(

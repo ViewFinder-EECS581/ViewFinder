@@ -24,12 +24,15 @@ import { useAuthSession } from "@/lib/auth-session";
 import { categoryGroups, type CategoryValue } from "@/lib/categories";
 import { suggestLightingAstronomyCategories } from "@/features/map/lighting-astronomy-filter";
 import {
+  MAX_PHOTOS_PER_VIEWPOINT,
   MAX_VIDEO_BYTES,
   MEDIA_ACCEPT,
   getFriendlyUploadError,
   normalizeMediaMimeType,
   validateMedia,
 } from "@/features/upload/upload-service";
+import { MediaGallery } from "@/features/viewpoints/media-gallery";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { extractPhotoMetadata, type PhotoMetadata } from "@/features/upload/exif";
 import { RichTextEditor, type JSONContent } from "@/features/upload/rich-text-editor";
 import {
@@ -52,6 +55,41 @@ const RECORDING_MIME_TYPES = [
   "video/webm;codecs=vp8",
   "video/webm",
 ];
+
+type SelectedMedia = { file: File; url: string; isVideo: boolean };
+
+async function uploadFile(file: File): Promise<string> {
+  const uploadData = new FormData();
+  uploadData.append("media", file);
+  const response = await fetch("/api/upload", { method: "POST", body: uploadData });
+  const uploaded = (await response.json()) as
+    | { path: string; publicUrl: string }
+    | { error: string };
+  if (!response.ok) {
+    throw new Error("error" in uploaded ? uploaded.error : "The media upload failed.");
+  }
+  if (!("path" in uploaded)) {
+    throw new Error("The media upload did not return a file path.");
+  }
+  return uploaded.path;
+}
+
+// All or nothing: if one file fails, remove the ones already stored.
+async function uploadAll(files: File[]): Promise<string[]> {
+  const paths: string[] = [];
+  try {
+    for (const file of files) paths.push(await uploadFile(file));
+  } catch (error) {
+    if (paths.length) {
+      await createSupabaseBrowserClient()
+        .storage.from(process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET ?? "viewpoints")
+        .remove(paths)
+        .catch(() => undefined);
+    }
+    throw error;
+  }
+  return paths;
+}
 
 type FormField = ViewpointField | "media";
 type FormFieldErrors = Partial<Record<FormField, string>>;
@@ -124,9 +162,11 @@ export function UploadForm() {
   const recordingTooLargeRef = useRef(false);
   const recordingFailedRef = useRef(false);
   const mountedRef = useRef(false);
-  const [media, setMedia] = useState<File | null>(null);
-  const [mediaKind, setMediaKind] = useState<"photo" | "video">("photo");
-  const [preview, setPreview] = useState("");
+  // Either up to MAX_PHOTOS_PER_VIEWPOINT photos (first is the cover) or one video.
+  const [media, setMedia] = useState<SelectedMedia[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const mediaKind = media[0]?.isVideo ? "video" : "photo";
+  const mediaUrlsRef = useRef<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [readingMedia, setReadingMedia] = useState(false);
   const [requestingCamera, setRequestingCamera] = useState(false);
@@ -169,11 +209,18 @@ export function UploadForm() {
     }
   }, [auth.status, router]);
 
+  // Free preview URLs as files are removed or replaced, and on unmount.
   useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
+    const urls = media.map(({ url }) => url);
+    mediaUrlsRef.current
+      .filter((url) => !urls.includes(url))
+      .forEach((url) => URL.revokeObjectURL(url));
+    mediaUrlsRef.current = urls;
+  }, [media]);
+
+  useEffect(() => {
+    return () => mediaUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -212,8 +259,16 @@ export function UploadForm() {
     if (first) form.querySelector<HTMLElement>(first[1])?.focus();
   }
 
-  function applyMetadata(metadata: PhotoMetadata) {
+  // keepTyped: leave alone anything the user entered themselves.
+  function applyMetadata(metadata: PhotoMetadata, keepTyped = false) {
     const { latitude: lat, longitude: lng } = metadata;
+    if (keepTyped && !locationFromPhoto.current && (latitude || longitude)) {
+      if (timeFromPhoto.current || !capturedAt) {
+        setCapturedAt(metadata.capturedAt ?? "");
+        timeFromPhoto.current = Boolean(metadata.capturedAt);
+      }
+      return;
+    }
     const hasLocation = lat !== undefined && lng !== undefined;
 
     if (hasLocation) {
@@ -227,7 +282,9 @@ export function UploadForm() {
       locationFromPhoto.current = false;
     }
 
-    if (metadata.capturedAt) {
+    if (keepTyped && !timeFromPhoto.current && capturedAt) {
+      // Keep the typed date.
+    } else if (metadata.capturedAt) {
       setCapturedAt(metadata.capturedAt);
       timeFromPhoto.current = true;
     } else if (timeFromPhoto.current) {
@@ -255,58 +312,100 @@ export function UploadForm() {
     setMetadataNote("Videos do not include location data. Enter the location below.");
   }
 
-  async function handleMediaFile(file: File | null) {
+  // Photos are added to the selection; a video replaces it.
+  async function handleMediaFiles(files: File[]) {
+    if (!files.length) return;
     const requestId = ++mediaRequest.current;
     setError("");
     clearFieldError("media");
-    setMetadataNote("");
-    if (!file) {
-      setMedia(null);
-      setPreview("");
-      setMediaKind("photo");
-      setReadingMedia(false);
-      return;
-    }
-
     setReadingMedia(true);
-    setMedia(null);
-    setPreview("");
+
+    const photos: File[] = [];
+    const videos: File[] = [];
+    const problems: string[] = [];
     try {
-      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-      const type = validateMedia(header, file.type, file.size);
-      if (type.startsWith("image/")) {
-        const buffer = await file.arrayBuffer();
-        const metadata = await extractPhotoMetadata(buffer);
-        if (requestId !== mediaRequest.current) return;
-        setMedia(file);
-        setMediaKind("photo");
-        setPreview(URL.createObjectURL(file));
-        applyMetadata(metadata);
-      } else {
-        if (requestId !== mediaRequest.current) return;
-        clearPhotoDerivedMetadata();
-        setMedia(file);
-        setMediaKind("video");
-        setPreview(URL.createObjectURL(file));
+      for (const file of files) {
+        try {
+          const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+          const type = validateMedia(header, file.type, file.size);
+          (type.startsWith("video/") ? videos : photos).push(file);
+        } catch (validationError) {
+          const message =
+            validationError instanceof Error
+              ? validationError.message
+              : "Choose a valid photo or video.";
+          problems.push(files.length > 1 ? `${file.name}: ${message}` : message);
+        }
       }
-    } catch (validationError) {
       if (requestId !== mediaRequest.current) return;
-      const message =
-        validationError instanceof Error
-          ? validationError.message
-          : "Choose a valid photo or video.";
-      setFieldErrors((current) => ({ ...current, media: message }));
-      if (fileInputRef.current) fileInputRef.current.value = "";
+
+      if (videos.length && files.length > 1) {
+        problems.push("A video must be uploaded on its own. Choose one video, or only photos.");
+      } else if (videos.length) {
+        clearPhotoDerivedMetadata();
+        setMedia([{ file: videos[0], url: URL.createObjectURL(videos[0]), isVideo: true }]);
+        setPreviewIndex(0);
+      } else if (photos.length) {
+        const current = mediaKind === "video" ? [] : media;
+        const room = MAX_PHOTOS_PER_VIEWPOINT - current.length;
+        if (photos.length > room) {
+          problems.push(`A viewpoint can have up to ${MAX_PHOTOS_PER_VIEWPOINT} photos.`);
+        }
+        const added = photos.slice(0, room);
+        // Location and time come from the cover, so only a new cover sets them.
+        const metadata =
+          !current.length && added.length
+            ? await extractPhotoMetadata(await added[0].arrayBuffer())
+            : null;
+        if (requestId !== mediaRequest.current) return;
+        if (added.length) {
+          setMedia([
+            ...current,
+            ...added.map((file) => ({ file, url: URL.createObjectURL(file), isVideo: false })),
+          ]);
+          setPreviewIndex(current.length);
+          if (metadata) applyMetadata(metadata);
+        }
+      }
+
+      if (problems.length) {
+        setFieldErrors((errors) => ({ ...errors, media: problems.join(" ") }));
+      }
+    } catch {
+      if (requestId !== mediaRequest.current) return;
+      setFieldErrors((errors) => ({ ...errors, media: "Choose a valid photo or video." }));
     } finally {
       if (requestId === mediaRequest.current) setReadingMedia(false);
     }
   }
 
+  async function removePhoto(index: number) {
+    const remaining = media.filter((_, position) => position !== index);
+    setMedia(remaining);
+    setPreviewIndex(Math.max(0, Math.min(index, remaining.length - 1)));
+    clearFieldError("media");
+    if (!remaining.length) {
+      setMetadataNote("");
+      return;
+    }
+    if (index === 0) {
+      const requestId = ++mediaRequest.current;
+      setReadingMedia(true);
+      try {
+        const metadata = await extractPhotoMetadata(await remaining[0].file.arrayBuffer());
+        if (requestId === mediaRequest.current) applyMetadata(metadata, true);
+      } finally {
+        if (requestId === mediaRequest.current) setReadingMedia(false);
+      }
+    }
+  }
+
   function handleMediaChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
-    const file = input.files?.[0] ?? null;
-    void handleMediaFile(file);
-    if (!file) input.value = "";
+    const files = Array.from(input.files ?? []);
+    // Reset so the same file can be picked again after removing it.
+    input.value = "";
+    void handleMediaFiles(files);
   }
 
   function stopCameraStream() {
@@ -401,7 +500,7 @@ export function UploadForm() {
           `viewfinder-recording-${Date.now()}.${extension}`,
           { type: recordedType },
         );
-        void handleMediaFile(recordedFile);
+        void handleMediaFiles([recordedFile]);
       };
 
       recorder.start(250);
@@ -437,8 +536,8 @@ export function UploadForm() {
     };
     const clientCheck = validateViewpointInput(input);
     const clientErrors: FormFieldErrors = clientCheck.ok ? {} : { ...clientCheck.fieldErrors };
-    if (!media) clientErrors.media = "Add a photo or video to continue.";
-    if (!clientCheck.ok || !media) {
+    if (!media.length) clientErrors.media = "Add a photo or video to continue.";
+    if (!clientCheck.ok || !media.length) {
       showFieldErrors(form, clientErrors);
       return;
     }
@@ -457,23 +556,7 @@ export function UploadForm() {
       const { title, description: descriptionJson } = serverCheck.value;
       const { latitude, longitude } = serverCheck.value;
 
-      const uploadData = new FormData();
-      uploadData.append("media", media);
-      const uploadResponse = await fetch("/api/upload", {
-        method: "POST",
-        body: uploadData,
-      });
-      const uploaded = await uploadResponse.json() as
-        | { path: string; publicUrl: string }
-        | { error: string };
-      if (!uploadResponse.ok) {
-        throw new Error(
-          "error" in uploaded ? uploaded.error : "The media upload failed.",
-        );
-      }
-      if (!("publicUrl" in uploaded)) {
-        throw new Error("The media upload did not return a public URL.");
-      }
+      const paths = await uploadAll(media.map(({ file }) => file));
 
       const saveResponse = await fetch("/api/viewpoints", {
         method: "POST",
@@ -483,8 +566,12 @@ export function UploadForm() {
           description: descriptionJson,
           latitude,
           longitude,
-          mediaPath: uploaded.path,
-          photoName: media.name,
+          mediaPath: paths[0],
+          photoName: media[0].file.name,
+          extraPhotos: paths.slice(1).map((mediaPath, index) => ({
+            mediaPath,
+            photoName: media[index + 1].file.name,
+          })),
           capturedAt,
           categories: selectedCategories,
         }),
@@ -597,46 +684,64 @@ export function UploadForm() {
           </div>
 
           <div className="photo-field">
-            <span>Photo or video</span>
+            <span>Photos or video</span>
             <input
               ref={fileInputRef}
               accept={MEDIA_ACCEPT}
-              aria-label="Choose a photo or video"
+              aria-label="Choose photos or a video"
               aria-invalid={fieldErrors.media ? true : undefined}
               aria-describedby={fieldErrors.media ? "media-error" : undefined}
               className="photo-input"
               disabled={submitting || readingMedia || requestingCamera || recording}
               id="viewpoint-media"
+              multiple
               name="media"
               onChange={handleMediaChange}
               type="file"
             />
-            {preview ? (
-              <div className={`photo-preview${mediaKind === "video" ? " video-preview" : ""}`}>
-                {mediaKind === "video" ? (
-                  <video
-                    aria-label="Selected video preview"
-                    controls
-                    playsInline
-                    src={preview}
-                  />
-                ) : (
-                  // The preview is intentionally local and revoked when replaced/unmounted.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img alt="Selected viewpoint preview" src={preview} />
+            {media.length ? (
+              <div className="grid gap-2">
+                <MediaGallery
+                  index={previewIndex}
+                  items={media.map(({ url, isVideo }, index) => ({
+                    src: url,
+                    isVideo,
+                    alt: isVideo
+                      ? "Selected video preview"
+                      : `Selected photo ${index + 1} of ${media.length}`,
+                  }))}
+                  label="Selected media"
+                  onIndexChange={setPreviewIndex}
+                />
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="media-change" htmlFor="viewpoint-media">
+                    {mediaKind === "video" ? "Change media" : "Add more photos"}
+                  </label>
+                  {mediaKind === "photo" && (
+                    <button
+                      className="media-change"
+                      disabled={submitting || readingMedia}
+                      onClick={() => void removePhoto(previewIndex)}
+                      type="button"
+                    >
+                      Remove this photo
+                    </button>
+                  )}
+                </div>
+                {mediaKind === "photo" && (
+                  <p className="upload-hint">
+                    {media.length} of {MAX_PHOTOS_PER_VIEWPOINT} photos. The first one is the cover.
+                  </p>
                 )}
-                <label className="media-change" htmlFor="viewpoint-media">
-                  Change media
-                </label>
               </div>
             ) : (
               <label className="photo-drop" htmlFor="viewpoint-media">
                 <ImagePlus size={26} aria-hidden="true" />
-                <strong>{readingMedia ? "Checking media…" : "Choose a photo or video"}</strong>
+                <strong>{readingMedia ? "Checking media…" : "Choose photos or a video"}</strong>
                 <span>
                   {readingMedia
                     ? "Checking the file"
-                    : "Photos: PNG, JPG, WEBP up to 10 MB · Videos: MP4, WebM up to 50 MB"}
+                    : "Up to 10 photos (PNG, JPG, WEBP, 10 MB each) or one video (MP4, WebM, 50 MB)"}
                 </span>
               </label>
             )}

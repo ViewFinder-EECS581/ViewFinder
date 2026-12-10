@@ -60,6 +60,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      viewpoint_images: {
+        Row: {
+          id: string;
+          viewpoint_id: string;
+          image_url: string;
+          media_path: string;
+          photo_name: string;
+          position: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          viewpoint_id: string;
+          image_url: string;
+          media_path: string;
+          photo_name: string;
+          position: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          viewpoint_id?: string;
+          image_url?: string;
+          media_path?: string;
+          photo_name?: string;
+          position?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       categories: {
         Row: { value: string; label: string; group_key: string };
         Insert: { value: string; label: string; group_key: string };
