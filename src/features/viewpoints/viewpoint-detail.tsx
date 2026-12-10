@@ -21,6 +21,7 @@ import {
   isVideoMediaUrl,
   normalizeViewpointId,
 } from "@/features/viewpoints/detail-model";
+import { getCreatorProfileSlug } from "@/features/profile/profile-model";
 
 function DetailHeader() {
   return (
@@ -216,7 +217,16 @@ export function ViewpointDetail({ id }: { id: string }) {
           <h1 id="viewpoint-title">{viewpoint.name}</h1>
           <p className="detail-creator">
             <UserRound size={15} aria-hidden="true" />
-            <span>Shared by <strong>{creator}</strong></span>
+            {"creator" in viewpoint && viewpoint.creator?.trim() ? (
+              <span>
+                Shared by{" "}
+                <Link href={`/profiles/${getCreatorProfileSlug(viewpoint.creator)}`}>
+                  <strong>{creator}</strong>
+                </Link>
+              </span>
+            ) : (
+              <span>Shared by <strong>{creator}</strong></span>
+            )}
           </p>
           {capturedAt && (
             <p className="detail-captured">
