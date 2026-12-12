@@ -112,6 +112,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      viewpoint_reviews: {
+        Row: {
+          viewpoint_id: string;
+          user_id: string;
+          rating: number;
+          comment: string;
+          author_name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          viewpoint_id: string;
+          user_id: string;
+          rating: number;
+          comment: string;
+          author_name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          viewpoint_id?: string;
+          user_id?: string;
+          rating?: number;
+          comment?: string;
+          author_name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
