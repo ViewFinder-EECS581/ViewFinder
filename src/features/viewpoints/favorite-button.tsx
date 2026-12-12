@@ -14,10 +14,7 @@ export function FavoriteButton({ viewpointId }: { viewpointId: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (auth.status !== "signed-in") {
-      setSaved(false);
-      return;
-    }
+    if (auth.status !== "signed-in") return;
     let active = true;
     createSupabaseBrowserClient()
       .from("saved_viewpoints")

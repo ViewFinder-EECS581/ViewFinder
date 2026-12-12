@@ -30,6 +30,7 @@ import {
 } from "@/features/viewpoints/detail-model";
 import { MediaGallery } from "@/features/viewpoints/media-gallery";
 import { FavoriteButton } from "@/features/viewpoints/favorite-button";
+import { ReviewSection } from "@/features/viewpoints/review-section";
 
 function DetailHeader() {
   return (
@@ -246,6 +247,7 @@ export function ViewpointDetail({ id }: { id: string }) {
           </a>
         </div>
       </article>
+      <ReviewSection viewpointId={viewpoint.id} />
     </main>
   );
 }

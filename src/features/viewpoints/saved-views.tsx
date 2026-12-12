@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Bookmark, MapPin } from "lucide-react";
 import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
@@ -17,15 +18,13 @@ export function SavedViews() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState<SubmittedViewpoint[]>([]);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (auth.status !== "signed-in") {
-      setLoading(auth.status === "loading");
       return;
     }
     let active = true;
-    setLoading(true);
     Promise.all([
       createSupabaseBrowserClient()
         .from("saved_viewpoints")
@@ -41,20 +40,23 @@ export function SavedViews() {
         );
         setSubmitted(viewpoints);
         setError("");
+        setLoadedForUserId(authUserId);
       })
       .catch(() => {
-        if (active)
+        if (active) {
           setError("Could not load your saved places. Please try again.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+          setLoadedForUserId(authUserId);
+        }
       });
     return () => {
       active = false;
     };
   }, [auth.status, authUserId]);
 
-  if (auth.status === "loading" || (auth.status === "signed-in" && loading)) {
+  if (
+    auth.status === "loading" ||
+    (auth.status === "signed-in" && loadedForUserId !== authUserId)
+  ) {
     return (
       <main className="saved-shell" aria-busy="true">
         <p className="eyebrow">Your places</p>
@@ -126,7 +128,13 @@ export function SavedViews() {
               href={`/viewpoints/${encodeURIComponent(viewpoint.id)}`}
               key={viewpoint.id}
             >
-              <img src={viewpoint.image} alt="" />
+              <Image
+                src={viewpoint.image}
+                alt=""
+                width={480}
+                height={360}
+                unoptimized
+              />
               <span className="saved-card-copy">
                 <strong>{viewpoint.name}</strong>
                 <span>{viewpoint.area}</span>
