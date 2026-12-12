@@ -4,10 +4,15 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
   const code = searchParams.get("code");
+  const isRecovery = searchParams.get("type") === "recovery";
+
+  const errorDestination = isRecovery
+    ? "/reset-password?error=invalid"
+    : "/?authError=confirmation";
 
   if (!code) {
     return NextResponse.redirect(
-      new URL("/?authError=confirmation", origin),
+      new URL(errorDestination, origin),
     );
   }
 
@@ -16,7 +21,13 @@ export async function GET(request: Request) {
 
   if (error) {
     return NextResponse.redirect(
-      new URL("/?authError=confirmation", origin),
+      new URL(errorDestination, origin),
+    );
+  }
+
+  if (isRecovery) {
+    return NextResponse.redirect(
+      new URL("/reset-password", origin),
     );
   }
 
