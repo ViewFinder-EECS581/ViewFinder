@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, MapPin, Navigation, UserRound } from "lucide-react";
+import { ArrowLeft, ImagePlus, MapPin, Navigation, UserRound } from "lucide-react";
 import {
   fetchSubmittedViewpoint,
   getMockViewpoint,
@@ -187,6 +187,17 @@ export function ViewpointDetail({ id }: { id: string }) {
             <RichText value={viewpoint.description} />
           ) : (
             <p className="detail-description">{viewpoint.note}</p>
+          )}
+          {!mockViewpoint && (
+            <p>
+              <Link
+                className="directions-link"
+                href={`/viewpoints/${encodeURIComponent(viewpoint.id)}/photos`}
+              >
+                <ImagePlus aria-hidden="true" size={16} />
+                <span>Upload more photos</span>
+              </Link>
+            </p>
           )}
           <div className="detail-location">
             <MapPin size={16} aria-hidden="true" />

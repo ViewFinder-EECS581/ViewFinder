@@ -93,10 +93,15 @@ export function mapViewpointRow(
     description,
     mediaType: /\.(mp4|webm)$/i.test(row.media_path) ? "video" : "image",
     image,
+    // The cover comes first even when it has no viewpoint_images row of its own,
+    // which is the case once photos are added to a one-photo viewpoint.
     images: row.images?.length
-      ? [...row.images]
-          .sort((a, b) => a.position - b.position)
-          .map(({ image_url }) => image_url)
+      ? [...new Set([
+          row.image_url,
+          ...[...row.images]
+            .sort((a, b) => a.position - b.position)
+            .map(({ image_url }) => image_url),
+        ])].filter(Boolean)
       : undefined,
     photoName: row.photo_name,
     photoPath: row.media_path,

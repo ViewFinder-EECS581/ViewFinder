@@ -49,6 +49,8 @@ import {
   type CategoryValue,
 } from "@/lib/categories";
 import { PHOTO_ACCEPT, getFriendlyUploadError } from "@/features/upload/upload-service";
+import { DuplicateNotice } from "@/features/upload/duplicate-notice";
+import type { ExistingViewpoint } from "@/features/upload/find-existing-viewpoint";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
@@ -86,6 +88,7 @@ export function DiscoveryMap() {
   const [manualPinPhoto, setManualPinPhoto] = useState<File | null>(null);
   const [manualPinSubmitting, setManualPinSubmitting] = useState(false);
   const [manualPinError, setManualPinError] = useState("");
+  const [manualPinDuplicate, setManualPinDuplicate] = useState<ExistingViewpoint | null>(null);
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -285,6 +288,7 @@ export function DiscoveryMap() {
     setManualPin(pin);
     setManualPinPhoto(null);
     setManualPinError("");
+    setManualPinDuplicate(null);
     setManualPinSubmitting(false);
     setManualPinEditing(true);
     setSelected(pin);
@@ -302,6 +306,7 @@ export function DiscoveryMap() {
 
     setManualPinSubmitting(true);
     setManualPinError("");
+    setManualPinDuplicate(null);
     try {
       const uploadData = new FormData();
       uploadData.append("media", manualPinPhoto);
@@ -344,7 +349,12 @@ export function DiscoveryMap() {
       const saved = (await saveResponse.json()) as {
         viewpoint?: { id: string };
         error?: string;
+        duplicate?: ExistingViewpoint;
       };
+      if (saved.duplicate) {
+        setManualPinDuplicate(saved.duplicate);
+        return;
+      }
       if (!saveResponse.ok || !saved.viewpoint?.id) {
         throw new Error(saved.error ?? "The viewpoint could not be saved.");
       }
@@ -962,6 +972,7 @@ export function DiscoveryMap() {
                   {manualPinError}
                 </p>
               )}
+              {manualPinDuplicate && <DuplicateNotice viewpoint={manualPinDuplicate} />}
               <button
                 className="manual-pin-submit"
                 disabled={manualPinSubmitting}

@@ -46,12 +46,22 @@
 1. Install Node.js 20.9 or newer.
 2. Install dependencies: `npm install`
 3. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project’s Connect dialog.
-4. Start the development server: `npm run dev`
-5. Open [http://localhost:3000](http://localhost:3000)
+4. Apply the SQL files in `supabase/migrations/` to the Supabase project, in filename order (Supabase CLI or SQL Editor). The last one, `allow_adding_viewpoint_photos`, needs the `viewpoint_images` table to exist already; none of these files creates it.
+5. Start the development server: `npm run dev`
+6. Open [http://localhost:3000](http://localhost:3000)
 
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
 The `viewpoints` Storage bucket is public for photo viewing. Its insert policy limits authenticated uploads to each user’s own user-ID folder. The `viewpoints` table permits public reads and authenticated inserts for the signed-in owner. RLS remains the access-control boundary; do not expose a Supabase secret key in client code or commit `.env.local`.
+
+## Duplicate viewpoints and extra photos
+
+Publishing is blocked, with a link to the saved viewpoint, when both of these match:
+
+- **Name:** capitals, spaces, punctuation, plurals and one typo in longer names are ignored, so "Baker Wetland" matches "Baker Wetlands". Numbers must match.
+- **Location:** within 500 meters (`SAME_VIEWPOINT_RADIUS_METERS` in `src/features/upload/duplicate-viewpoint.ts`).
+
+Any signed-in user can add photos from a saved viewpoint's page with **Upload more photos**, up to 10 per viewpoint. The built-in sample viewpoints are not stored in Supabase, so they are not checked and cannot take extra photos.
 
 ## Deploy to Vercel
 
@@ -64,7 +74,7 @@ The app uses Next.js server features (including Proxy and route handlers), so de
    - `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET` — optional; defaults to `viewpoints`.
    - `NEXT_PUBLIC_MAP_STYLE_URL` — optional; defaults to the OpenFreeMap Liberty style.
 3. In Supabase Authentication settings, set the production Site URL to the deployed origin and add `https://<your-domain>/auth/callback` to the allowed redirect URLs. Keep the local callback URL for development. Add preview callback URLs only if you intend to sign in on preview deployments.
-4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts.
+4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts, and that `viewpoint_images` allows public reads and lets signed-in users add photos from their own folder.
 5. Redeploy after setting or changing environment variables, then verify sign-in, email confirmation, map loading, media upload, and public viewpoint browsing.
 
 The Next.js build and hosting can be free within the provider's current quotas, but Supabase Storage/database quotas and OpenFreeMap availability still apply. Vercel or Supabase may pause or limit service when free-tier limits or inactivity rules are reached; check their current terms and avoid uploading private or sensitive media to a public bucket.

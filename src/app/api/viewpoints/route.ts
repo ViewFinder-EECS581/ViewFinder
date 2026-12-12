@@ -3,6 +3,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateViewpointInput } from "@/lib/validation/viewpoint";
 import { isCategoryValue } from "@/lib/categories";
 import { parseMediaReferences } from "@/features/upload/upload-service";
+import {
+  DUPLICATE_MESSAGE,
+  findExistingViewpoint,
+} from "@/features/upload/find-existing-viewpoint";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -191,6 +195,23 @@ export async function POST(request: Request) {
       ? displayName.trim().slice(0, 100)
       : null;
   const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+
+  let duplicate;
+  try {
+    duplicate = await findExistingViewpoint(supabase, validation.value);
+  } catch (lookupError) {
+    console.error("Could not check for a duplicate viewpoint:", lookupError);
+    await supabase.storage.from(bucket).remove(mediaPaths);
+    return Response.json(
+      { error: "The viewpoint could not be saved. Try again." },
+      { status: 503 },
+    );
+  }
+  if (duplicate) {
+    await supabase.storage.from(bucket).remove(mediaPaths);
+    return Response.json({ error: DUPLICATE_MESSAGE, duplicate }, { status: 409 });
+  }
+
   const { data, error } = await supabase
     .from("viewpoints")
     .insert({

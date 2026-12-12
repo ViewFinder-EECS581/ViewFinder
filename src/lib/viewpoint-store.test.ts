@@ -45,6 +45,34 @@ describe("viewpoint database mapping", () => {
     });
   });
 
+  it("keeps the cover first when only added photos have rows", () => {
+    const viewpoint = mapViewpointRow(
+      {
+        id: "shared-view",
+        user_id: "user-1",
+        title: "Riverside overlook",
+        area: "Uploaded viewpoint",
+        latitude: 38.98,
+        longitude: -95.24,
+        description: { type: "doc", content: [] },
+        description_text: "",
+        image_url: "https://example.test/cover.webp",
+        media_path: "user-1/cover.webp",
+        photo_name: "cover.webp",
+        creator: null,
+        captured_at: null,
+        created_at: "2026-03-01T12:00:00.000Z",
+        images: [{ image_url: "https://example.test/added.webp", position: 1 }],
+      },
+      "https://example.test/cover.webp",
+    );
+
+    expect(viewpoint.images).toEqual([
+      "https://example.test/cover.webp",
+      "https://example.test/added.webp",
+    ]);
+  });
+
   it("sanitizes stored rich text before rendering", () => {
     const viewpoint = mapViewpointRow(
       {

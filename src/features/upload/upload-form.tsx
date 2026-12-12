@@ -31,6 +31,8 @@ import {
   normalizeMediaMimeType,
   validateMedia,
 } from "@/features/upload/upload-service";
+import { DuplicateNotice } from "@/features/upload/duplicate-notice";
+import type { ExistingViewpoint } from "@/features/upload/find-existing-viewpoint";
 import { MediaGallery } from "@/features/viewpoints/media-gallery";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { extractPhotoMetadata, type PhotoMetadata } from "@/features/upload/exif";
@@ -106,7 +108,8 @@ const FIELD_FOCUS_TARGETS: [FormField, string][] = [
 
 type ServerCheck =
   | { ok: true; value: ValidViewpointInput }
-  | { ok: false; fieldErrors: ViewpointFieldErrors };
+  | { ok: false; fieldErrors: ViewpointFieldErrors }
+  | { ok: false; duplicate: ExistingViewpoint };
 
 // The server is the authoritative check; the client-side pass only gives
 // faster feedback. Field errors come back as data, anything else throws.
@@ -127,7 +130,11 @@ async function checkViewpointOnServer(input: Record<string, unknown>): Promise<S
     viewpoint?: ValidViewpointInput;
     error?: string;
     fieldErrors?: ViewpointFieldErrors;
+    duplicate?: ExistingViewpoint;
   };
+  if (response.status === 409 && body.duplicate) {
+    return { ok: false, duplicate: body.duplicate };
+  }
   if (response.status === 422 && body.fieldErrors) {
     return { ok: false, fieldErrors: body.fieldErrors };
   }
@@ -172,6 +179,7 @@ export function UploadForm() {
   const [requestingCamera, setRequestingCamera] = useState(false);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
+  const [duplicate, setDuplicate] = useState<ExistingViewpoint | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -527,6 +535,7 @@ export function UploadForm() {
     event.preventDefault();
     const form = event.currentTarget;
     setError("");
+    setDuplicate(null);
 
     const input = {
       title: String(new FormData(form).get("title") ?? ""),
@@ -549,6 +558,10 @@ export function UploadForm() {
       // never leaves an orphaned file in storage.
       const serverCheck = await checkViewpointOnServer(input);
       if (!serverCheck.ok) {
+        if ("duplicate" in serverCheck) {
+          setDuplicate(serverCheck.duplicate);
+          return;
+        }
         showFieldErrors(form, serverCheck.fieldErrors);
         return;
       }
@@ -579,7 +592,12 @@ export function UploadForm() {
       const saved = (await saveResponse.json()) as {
         viewpoint?: { id: string };
         error?: string;
+        duplicate?: ExistingViewpoint;
       };
+      if (saved.duplicate) {
+        setDuplicate(saved.duplicate);
+        return;
+      }
       if (!saveResponse.ok || !saved.viewpoint?.id) {
         throw new Error(saved.error ?? "The viewpoint could not be saved.");
       }
@@ -840,6 +858,7 @@ export function UploadForm() {
           </label>
 
           {error && <p className="form-error" role="alert">{error}</p>}
+          {duplicate && <DuplicateNotice viewpoint={duplicate} />}
 
           <Button
             className="upload-submit"
