@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, MapPin, Navigation, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  ImagePlus,
+  MapPin,
+  Navigation,
+  UserRound,
+} from "lucide-react";
 import {
   fetchSubmittedViewpoint,
   getMockViewpoint,
@@ -23,6 +29,7 @@ import {
   normalizeViewpointId,
 } from "@/features/viewpoints/detail-model";
 import { MediaGallery } from "@/features/viewpoints/media-gallery";
+import { FavoriteButton } from "@/features/viewpoints/favorite-button";
 
 function DetailHeader() {
   return (
@@ -33,7 +40,9 @@ function DetailHeader() {
         </span>
         <span>viewfinder</span>
       </Link>
-      <Link className="upload-back" href="/map"><ArrowLeft size={16} aria-hidden="true" /> Back to map</Link>
+      <Link className="upload-back" href="/map">
+        <ArrowLeft size={16} aria-hidden="true" /> Back to map
+      </Link>
     </header>
   );
 }
@@ -44,7 +53,10 @@ function DetailLoading() {
       <DetailHeader />
       <div className="detail-layout" role="status">
         <span className="sr-only">Loading viewpoint…</span>
-        <div className="detail-skeleton detail-skeleton-image" aria-hidden="true" />
+        <div
+          className="detail-skeleton detail-skeleton-image"
+          aria-hidden="true"
+        />
         <div className="detail-copy" aria-hidden="true">
           <div className="detail-skeleton detail-skeleton-line short" />
           <div className="detail-skeleton detail-skeleton-title" />
@@ -63,7 +75,9 @@ function DetailNotFound() {
       <p className="eyebrow">Nothing here</p>
       <h1>We couldn&apos;t find that viewpoint.</h1>
       <p>It may have moved, or the link may be incomplete.</p>
-      <Link className="detail-back-link" href="/map">Back to the map</Link>
+      <Link className="detail-back-link" href="/map">
+        Back to the map
+      </Link>
     </main>
   );
 }
@@ -110,7 +124,7 @@ export function ViewpointDetail({ id }: { id: string }) {
                 : "Could not load this viewpoint.",
           });
         }
-      })
+      });
 
     return () => {
       active = false;
@@ -118,11 +132,10 @@ export function ViewpointDetail({ id }: { id: string }) {
   }, [mockViewpoint, normalizedId]);
 
   const lookupMatchesId = lookup.id === normalizedId;
-  const viewpoint = mockViewpoint ??
-    (lookupMatchesId ? lookup.viewpoint : null);
+  const viewpoint =
+    mockViewpoint ?? (lookupMatchesId ? lookup.viewpoint : null);
   const loading =
-    !mockViewpoint &&
-    (!lookupMatchesId || lookup.status === "loading");
+    !mockViewpoint && (!lookupMatchesId || lookup.status === "loading");
   const loadError =
     lookupMatchesId && lookup.status === "error" ? lookup.error : "";
 
@@ -133,7 +146,9 @@ export function ViewpointDetail({ id }: { id: string }) {
       <main className="detail-shell detail-not-found">
         <p className="eyebrow">Couldn&apos;t load this place</p>
         <h1>{loadError}</h1>
-        <Link className="detail-back-link" href="/map">Back to the map</Link>
+        <Link className="detail-back-link" href="/map">
+          Back to the map
+        </Link>
       </main>
     );
   }
@@ -152,10 +167,15 @@ export function ViewpointDetail({ id }: { id: string }) {
   const galleryItems = images.map((image, index) => ({
     src: getDetailImageUrl(image),
     thumbnail: image,
-    alt: images.length > 1 ? `${mediaAlt} (${index + 1} of ${images.length})` : mediaAlt,
+    alt:
+      images.length > 1
+        ? `${mediaAlt} (${index + 1} of ${images.length})`
+        : mediaAlt,
     isVideo: isVideoMediaUrl(image),
   }));
-  const categoryLabels = categoriesForValues(viewpoint.categories ?? []).map(({ label }) => label);
+  const categoryLabels = categoriesForValues(viewpoint.categories ?? []).map(
+    ({ label }) => label,
+  );
 
   return (
     <main className="detail-shell">
@@ -169,9 +189,12 @@ export function ViewpointDetail({ id }: { id: string }) {
         <div className="detail-copy">
           <p className="eyebrow">{viewpoint.area}</p>
           <h1 id="viewpoint-title">{viewpoint.name}</h1>
+          <FavoriteButton viewpointId={viewpoint.id} />
           <p className="detail-creator">
             <UserRound size={15} aria-hidden="true" />
-            <span>Shared by <strong>{creator}</strong></span>
+            <span>
+              Shared by <strong>{creator}</strong>
+            </span>
           </p>
           {capturedAt && (
             <p className="detail-captured">
@@ -180,7 +203,9 @@ export function ViewpointDetail({ id }: { id: string }) {
           )}
           {categoryLabels.length > 0 && (
             <ul className="viewpoint-category-list" aria-label="Categories">
-              {categoryLabels.map((label) => <li key={label}>{label}</li>)}
+              {categoryLabels.map((label) => (
+                <li key={label}>{label}</li>
+              ))}
             </ul>
           )}
           {"description" in viewpoint ? (
@@ -202,7 +227,9 @@ export function ViewpointDetail({ id }: { id: string }) {
           <div className="detail-location">
             <MapPin size={16} aria-hidden="true" />
             <span className="sr-only">Coordinates: </span>
-            <span>{formatCoordinates(viewpoint.latitude, viewpoint.longitude)}</span>
+            <span>
+              {formatCoordinates(viewpoint.latitude, viewpoint.longitude)}
+            </span>
           </div>
           <a
             className="directions-link"
@@ -212,7 +239,10 @@ export function ViewpointDetail({ id }: { id: string }) {
           >
             <Navigation aria-hidden="true" size={16} />
             <span>Get directions</span>
-            <span className="sr-only"> to {viewpoint.name} (opens in a new tab)</span>
+            <span className="sr-only">
+              {" "}
+              to {viewpoint.name} (opens in a new tab)
+            </span>
           </a>
         </div>
       </article>

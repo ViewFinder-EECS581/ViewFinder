@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Bookmark,
   Compass,
   Crosshair,
   ListFilter,
@@ -48,7 +49,10 @@ import {
   categoryGroups,
   type CategoryValue,
 } from "@/lib/categories";
-import { PHOTO_ACCEPT, getFriendlyUploadError } from "@/features/upload/upload-service";
+import {
+  PHOTO_ACCEPT,
+  getFriendlyUploadError,
+} from "@/features/upload/upload-service";
 import { DuplicateNotice } from "@/features/upload/duplicate-notice";
 import type { ExistingViewpoint } from "@/features/upload/find-existing-viewpoint";
 import {
@@ -88,7 +92,8 @@ export function DiscoveryMap() {
   const [manualPinPhoto, setManualPinPhoto] = useState<File | null>(null);
   const [manualPinSubmitting, setManualPinSubmitting] = useState(false);
   const [manualPinError, setManualPinError] = useState("");
-  const [manualPinDuplicate, setManualPinDuplicate] = useState<ExistingViewpoint | null>(null);
+  const [manualPinDuplicate, setManualPinDuplicate] =
+    useState<ExistingViewpoint | null>(null);
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -546,17 +551,23 @@ export function DiscoveryMap() {
           </button>
           <span className="topbar-divider" />
           {auth.status === "signed-in" ? (
-            <button
-              aria-label="Sign out"
-              className="profile-chip"
-              onClick={handleSignOut}
-              type="button"
-            >
-              <span className="profile-avatar">
-                {profileName.charAt(0).toUpperCase()}
-              </span>
-              <span>Sign out</span>
-            </button>
+            <>
+              <Link className="quiet-button" href="/saved">
+                <Bookmark aria-hidden="true" size={16} />
+                <span>Saved</span>
+              </Link>
+              <button
+                aria-label="Sign out"
+                className="profile-chip"
+                onClick={handleSignOut}
+                type="button"
+              >
+                <span className="profile-avatar">
+                  {profileName.charAt(0).toUpperCase()}
+                </span>
+                <span>Sign out</span>
+              </button>
+            </>
           ) : (
             <Link
               aria-label="Sign in or create an account"
@@ -972,7 +983,9 @@ export function DiscoveryMap() {
                   {manualPinError}
                 </p>
               )}
-              {manualPinDuplicate && <DuplicateNotice viewpoint={manualPinDuplicate} />}
+              {manualPinDuplicate && (
+                <DuplicateNotice viewpoint={manualPinDuplicate} />
+              )}
               <button
                 className="manual-pin-submit"
                 disabled={manualPinSubmitting}
