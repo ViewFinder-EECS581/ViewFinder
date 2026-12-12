@@ -27,6 +27,7 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
   const [loadError, setLoadError] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+  const [draftEdited, setDraftEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
@@ -34,6 +35,8 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
     auth.status === "signed-in"
       ? reviews.find((review) => review.user_id === auth.user.id)
       : undefined;
+  const formRating = draftEdited ? rating : (ownReview?.rating ?? rating);
+  const formComment = draftEdited ? comment : (ownReview?.comment ?? comment);
   const averageRating = useMemo(
     () =>
       reviews.length
@@ -45,7 +48,6 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     createSupabaseBrowserClient()
       .from("viewpoint_reviews")
       .select(REVIEW_SELECT)
@@ -62,16 +64,11 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
     };
   }, [viewpointId]);
 
-  useEffect(() => {
-    setRating(ownReview?.rating ?? 5);
-    setComment(ownReview?.comment ?? "");
-  }, [ownReview?.rating, ownReview?.comment, ownReview?.updated_at]);
-
   async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (auth.status !== "signed-in" || submitting) return;
-    const trimmedComment = comment.trim();
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    const trimmedComment = formComment.trim();
+    if (!Number.isInteger(formRating) || formRating < 1 || formRating > 5) {
       setFormError("Choose a rating from 1 to 5 stars.");
       return;
     }
@@ -94,7 +91,7 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
         {
           viewpoint_id: viewpointId,
           user_id: auth.user.id,
-          rating,
+          rating: formRating,
           comment: trimmedComment,
           author_name: authorName,
           updated_at: new Date().toISOString(),
@@ -119,6 +116,7 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
       });
       setComment(savedReview.comment);
       setRating(savedReview.rating);
+      setDraftEdited(false);
       setNotice(
         ownReview
           ? "Your review has been updated."
@@ -160,17 +158,20 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
                   aria-label={`${value} ${value === 1 ? "star" : "stars"}`}
-                  aria-pressed={rating === value}
+                  aria-pressed={formRating === value}
                   className={
-                    value <= rating ? "review-star selected" : "review-star"
+                    value <= formRating ? "review-star selected" : "review-star"
                   }
                   key={value}
-                  onClick={() => setRating(value)}
+                  onClick={() => {
+                    setDraftEdited(true);
+                    setRating(value);
+                  }}
                   type="button"
                 >
                   <Star
                     size={23}
-                    fill={value <= rating ? "currentColor" : "none"}
+                    fill={value <= formRating ? "currentColor" : "none"}
                     aria-hidden="true"
                   />
                 </button>
@@ -186,8 +187,11 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
           <textarea
             id={`review-comment-${viewpointId}`}
             className="review-comment"
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
+            value={formComment}
+            onChange={(event) => {
+              setDraftEdited(true);
+              setComment(event.target.value);
+            }}
             maxLength={COMMENT_MAX_LENGTH}
             rows={4}
             placeholder="What should other visitors know?"
@@ -195,7 +199,7 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
           />
           <div className="review-form-footer">
             <span>
-              {comment.length}/{COMMENT_MAX_LENGTH}
+              {formComment.length}/{COMMENT_MAX_LENGTH}
             </span>
             <button
               className="review-submit"
