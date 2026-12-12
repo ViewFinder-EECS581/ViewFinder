@@ -102,6 +102,16 @@ export type Database = {
         Update: { viewpoint_id?: string; category_value?: string };
         Relationships: [];
       };
+      saved_viewpoints: {
+        Row: { user_id: string; viewpoint_id: string; created_at: string };
+        Insert: { user_id: string; viewpoint_id: string; created_at?: string };
+        Update: {
+          user_id?: string;
+          viewpoint_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
