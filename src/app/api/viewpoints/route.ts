@@ -7,6 +7,11 @@ import {
   getThumbnailPath,
   isValidMediaPath,
 } from "@/features/upload/media-paths";
+import { parseMediaReferences } from "@/features/upload/upload-service";
+import {
+  DUPLICATE_MESSAGE,
+  findExistingViewpoint,
+} from "@/features/upload/find-existing-viewpoint";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -195,23 +200,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const mediaPath = body.mediaPath;
-  const photoName = body.photoName;
-
-  // Accept legacy media and optimized full-size photos.
-  // Reject invalid paths and media owned by another user.
-  if (
-    typeof mediaPath !== "string" ||
-    !isValidMediaPath(mediaPath, user.id) ||
-    typeof photoName !== "string" ||
-    !photoName.trim() ||
-    photoName.length > 255
-  ) {
+  // mediaPath/photoName is the cover; extraPhotos holds any further photos.
+  const extraPhotos = body.extraPhotos ?? [];
+  const media = Array.isArray(extraPhotos)
+    ? parseMediaReferences(
+        [{ mediaPath: body.mediaPath, photoName: body.photoName }, ...extraPhotos],
+        user.id,
+      )
+    : null;
+  if (!media) {
     return Response.json(
       { error: "The uploaded media reference is invalid." },
       { status: 400 },
     );
   }
+  const [{ mediaPath, photoName }] = media;
+  const mediaPaths = media.map((item) => item.mediaPath);
 
   const capturedAt =
     typeof body.capturedAt === "string" &&
@@ -240,42 +244,56 @@ export async function POST(request: Request) {
       ? displayName.trim().slice(0, 100)
       : null;
 
-  const bucket = getStorageBucket();
-  const storage = supabase.storage.from(bucket);
+  const mediaPaths = media.flatMap(({ mediaPath }) =>
+  getMediaPaths(mediaPath),
+);
 
-  // Verify that all required media objects exist before publishing.
-  // Optimized photos require both full-size and thumbnail derivatives.
-  // Legacy photos and videos require only their original media object.
-  try {
-    const mediaPaths = getMediaPaths(mediaPath);
+const bucket = getStorageBucket();
+const storage = supabase.storage.from(bucket);
 
-    const results = await Promise.all(
-      mediaPaths.map((path) => storage.exists(path)),
+try {
+  const results = await Promise.all(
+    mediaPaths.map((path) => storage.exists(path)),
+  );
+
+  if (results.some((result) => result.error || !result.data)) {
+    const hasOptimizedPhoto = media.some(({ mediaPath }) =>
+      Boolean(getThumbnailPath(mediaPath)),
     );
-
-    if (results.some((result) => result.error || !result.data)) {
-      console.error("Viewpoint media verification failed.");
-
-      return Response.json(
-        {
-          error: getThumbnailPath(mediaPath)
-            ? "The uploaded photo is incomplete. Please upload it again."
-            : "The uploaded media could not be verified. Please upload it again.",
-        },
-        { status: 422 },
-      );
-    }
-  } catch {
-    console.error("Could not verify viewpoint media.");
 
     return Response.json(
       {
-        error:
-          "Could not verify the uploaded media. Please try again.",
+        error: hasOptimizedPhoto
+          ? "The uploaded photo is incomplete. Please upload it again."
+          : "The uploaded media could not be verified. Please upload it again.",
       },
-      { status: 503 },
+      { status: 422 },
     );
   }
+} catch {
+  console.error("Could not verify viewpoint media.");
+  return Response.json(
+    { error: "Could not verify the uploaded media. Please try again." },
+    { status: 503 },
+  );
+}
+
+let duplicate;
+try {
+  duplicate = await findExistingViewpoint(supabase, validation.value);
+} catch (lookupError) {
+  console.error("Could not check for a duplicate viewpoint:", lookupError);
+  await storage.remove(mediaPaths);
+  return Response.json(
+    { error: "The viewpoint could not be saved. Try again." },
+    { status: 503 },
+  );
+}
+
+if (duplicate) {
+  await storage.remove(mediaPaths);
+  return Response.json({ error: DUPLICATE_MESSAGE, duplicate }, { status: 409 });
+}
 
   const { data, error } = await supabase
     .from("viewpoints")
@@ -290,7 +308,7 @@ export async function POST(request: Request) {
       description_text: validation.value.descriptionText,
       media_path: mediaPath,
       image_url: storage.getPublicUrl(mediaPath).data.publicUrl,
-      photo_name: photoName.trim(),
+      photo_name: photoName,
       creator,
       captured_at: capturedAt,
     })
@@ -304,9 +322,7 @@ export async function POST(request: Request) {
     );
 
     // Remove both derivatives when an optimized photo fails to save.
-    const { error: cleanupError } = await storage.remove(
-      getMediaPaths(mediaPath),
-    );
+    const { error: cleanupError } = await storage.remove(mediaPaths);
 
     if (cleanupError) {
       console.error(
@@ -361,9 +377,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const { error: cleanupError } = await storage.remove(
-        getMediaPaths(mediaPath),
-      );
+      const { error: cleanupError } = await storage.remove(mediaPaths);
 
       if (cleanupError) {
         console.error(
@@ -377,6 +391,31 @@ export async function POST(request: Request) {
           error: cleanupError
             ? "The categories could not be saved, and the uploaded media could not be removed."
             : "The viewpoint categories could not be saved. Check the Supabase database setup.",
+        },
+        { status: 503 },
+      );
+    }
+  }
+
+  if (media.length > 1) {
+    const { error: imagesError } = await supabase.from("viewpoint_images").insert(
+      media.map((item, position) => ({
+        viewpoint_id: data.id,
+        image_url: supabase.storage.from(bucket).getPublicUrl(item.mediaPath).data.publicUrl,
+        media_path: item.mediaPath,
+        photo_name: item.photoName,
+        position,
+      })),
+    );
+    if (imagesError) {
+      console.error("Could not save viewpoint photos:", imagesError.message);
+      await supabase.from("viewpoints").delete().eq("id", data.id);
+      const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
+      return Response.json(
+        {
+          error: cleanupError
+            ? "The photos could not be saved, and the uploaded files could not be removed."
+            : "The viewpoint photos could not be saved. Check the Supabase database setup.",
         },
         { status: 503 },
       );
