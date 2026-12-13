@@ -1689,10 +1689,6 @@ a {
     height: 91px;
   }
 
-  .selected-content {
-    padding: 10px 12px;
-  }
-
   .selected-copy h2 {
     font-size: 17px;
   }
@@ -3201,6 +3197,7 @@ a {
 
   .selected-content {
     gap: 8px;
+    padding: 10px 12px;
   }
 
   .selected-card {
