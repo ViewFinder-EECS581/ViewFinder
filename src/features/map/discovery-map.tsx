@@ -43,6 +43,7 @@ import {
 } from "@/lib/viewpoint-store";
 import { BaseMap } from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
+import { ShareButton } from "@/features/viewpoints/share-button";
 import { formatCoordinates } from "@/features/viewpoints/detail-model";
 import {
   categoriesForValues,
@@ -1063,6 +1064,12 @@ export function DiscoveryMap() {
                   >
                     <Navigation aria-hidden="true" size={16} />
                   </a>
+                  <ShareButton
+                    key={activeSelection.id}
+                    variant="icon"
+                    viewpointId={activeSelection.id}
+                    viewpointName={activeSelection.name}
+                  />
                 </>
               )}
             </div>

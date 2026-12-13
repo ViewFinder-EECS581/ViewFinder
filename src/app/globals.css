@@ -909,6 +909,7 @@ a {
 
 .selected-content {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1086,6 +1087,91 @@ a {
 
 .directions-link:hover {
   background: #4f664f;
+}
+
+.share-control-icon {
+  display: contents;
+}
+
+.share-control-button {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.share-control-button > .directions-link {
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.share-control button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.share-status {
+  color: #48624b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.share-status:empty {
+  display: block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.share-control-icon .share-status:not(:empty) {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 3px 10px rgb(34 42 35 / 12%);
+}
+
+.share-control-icon .share-status:empty {
+  position: absolute;
+}
+
+.share-fallback {
+  display: grid;
+  flex-basis: 100%;
+  gap: 6px;
+  color: #854c43;
+  font-size: 12px;
+}
+
+.share-fallback p {
+  margin: 0;
+}
+
+.share-fallback-row {
+  display: flex;
+  gap: 8px;
+}
+
+.share-fallback-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #dfe5dc;
+  border-radius: 4px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.share-fallback-done {
+  padding: 0 12px;
+  border: 1px solid #dfe5dc;
+  border-radius: 4px;
+  background: white;
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .map-tools {
@@ -3222,5 +3308,20 @@ a {
   .detail-not-found > p:not(.eyebrow),
   .route-state p {
     font-size: 16px;
+  }
+}
+
+/* Req 37: share control on phones (after Req 10 so it is not overridden). */
+@media (max-width: 680px) {
+  .share-status,
+  .share-fallback,
+  .share-fallback-row input,
+  .share-fallback-done {
+    font-size: 16px;
+  }
+
+  .share-fallback-row input,
+  .share-fallback-done {
+    min-height: 44px;
   }
 }
