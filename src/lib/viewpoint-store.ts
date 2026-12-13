@@ -116,10 +116,13 @@ export function mapViewpointRow(
   };
 }
 
-export async function fetchSubmittedViewpoints(): Promise<SubmittedViewpoint[]> {
-  const { data, error } = await createSupabaseBrowserClient()
+export async function fetchSubmittedViewpoints(
+  userId?: string,
+): Promise<SubmittedViewpoint[]> {
+  const query = createSupabaseBrowserClient()
     .from("viewpoints")
-    .select(VIEWPOINT_COLUMNS)
+    .select(VIEWPOINT_COLUMNS);
+  const { data, error } = await (userId ? query.eq("user_id", userId) : query)
     .order("created_at", { ascending: false });
 
   if (error) {

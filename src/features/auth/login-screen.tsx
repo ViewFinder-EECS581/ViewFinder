@@ -237,7 +237,7 @@ export function LoginScreen({
           </div>
           <button
             className="text-button"
-            onClick={() => router.push("/map")}
+            onClick={() => router.push("/")}
             type="button"
           >
             Explore the map first

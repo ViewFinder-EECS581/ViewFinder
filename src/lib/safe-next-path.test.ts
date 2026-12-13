@@ -11,7 +11,7 @@ describe("safeNextPath", () => {
   it.each(["//evil.com", "/\\evil.com", "/\t/evil.com", "https://evil.com", "//[", "/.//evil.com", "/a/..//evil.com", "/%2e//evil.com", "/./\\evil.com", null])(
     "rejects %j",
     (next) => {
-      expect(safeNextPath(next, origin)).toBe("/map");
+      expect(safeNextPath(next, origin)).toBe("/");
     },
   );
 });

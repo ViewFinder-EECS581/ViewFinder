@@ -1,10 +1,5 @@
-import { LoginScreen } from "@/features/auth/login-screen";
+import { DiscoveryMap } from "@/features/map/discovery-map";
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ authError?: string }>;
-}) {
-  const { authError } = await searchParams;
-  return <LoginScreen confirmationError={authError === "confirmation"} />;
+export default function Home() {
+  return <DiscoveryMap />;
 }

@@ -2,29 +2,27 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, UserRound } from "lucide-react";
+import { ArrowLeft, MapPin } from "lucide-react";
 import {
   fetchSubmittedViewpoints,
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
-import {
-  buildPublicProfiles,
-  normalizeProfileSlug,
-  type PublicProfile,
-} from "@/features/profile/profile-model";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Database } from "@/lib/supabase/database.types";
+import { isProfileId } from "@/features/profile/profile-model";
 import { getDetailImageUrl, isVideoMediaUrl } from "@/features/viewpoints/detail-model";
 import { ViewpointThumbnail } from "@/features/viewpoints/viewpoint-thumbnail";
 
 function ProfileHeader() {
   return (
     <header className="profile-header">
-      <Link className="wordmark" href="/map" aria-label="ViewFinder map">
+      <Link className="wordmark" href="/" aria-label="ViewFinder map">
         <span className="brand-mark" aria-hidden="true">
           <MapPin size={14} strokeWidth={1.7} />
         </span>
         <span>viewfinder</span>
       </Link>
-      <Link className="profile-back" href="/map">
+      <Link className="profile-back" href="/">
         <ArrowLeft size={16} aria-hidden="true" /> Back to map
       </Link>
     </header>
@@ -45,23 +43,36 @@ function ProfileLoading() {
   );
 }
 
+type Profile = Database["public"]["Tables"]["profiles"]["Row"] & {
+  stats?: Database["public"]["Functions"]["profile_stats"]["Returns"][number];
+  viewpoints: SubmittedViewpoint[];
+};
+
+async function fetchProfile(id: string): Promise<Profile | null> {
+  if (!isProfileId(id)) return null;
+  const supabase = createSupabaseBrowserClient();
+  const [profile, stats, viewpoints] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
+    supabase.rpc("profile_stats", { target: id }),
+    fetchSubmittedViewpoints(id),
+  ]);
+  if (profile.error) throw new Error(`Could not load profile: ${profile.error.message}`);
+  if (stats.error) throw new Error(`Could not load profile stats: ${stats.error.message}`);
+  return profile.data && { ...profile.data, stats: stats.data[0], viewpoints };
+}
+
 export function PublicProfile({ slug }: { slug: string }) {
-  const normalizedSlug = normalizeProfileSlug(slug);
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
 
-    fetchSubmittedViewpoints()
-      .then((viewpoints: SubmittedViewpoint[]) => {
+    fetchProfile(slug)
+      .then((loaded) => {
         if (!active) return;
-        setProfile(
-          buildPublicProfiles(viewpoints).find(
-            (candidate) => candidate.slug === normalizedSlug,
-          ) ?? null,
-        );
+        setProfile(loaded);
         setLoading(false);
       })
       .catch((loadError: unknown) => {
@@ -77,7 +88,7 @@ export function PublicProfile({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [normalizedSlug]);
+  }, [slug]);
 
   if (loading) return <ProfileLoading />;
 
@@ -88,7 +99,7 @@ export function PublicProfile({ slug }: { slug: string }) {
         <section className="profile-empty">
           <p className="eyebrow">Couldn&apos;t load profile</p>
           <h1>{error}</h1>
-          <Link className="profile-back-link" href="/map">Back to the map</Link>
+          <Link className="profile-back-link" href="/">Back to the map</Link>
         </section>
       </main>
     );
@@ -101,38 +112,47 @@ export function PublicProfile({ slug }: { slug: string }) {
         <section className="profile-empty">
           <p className="eyebrow">Nothing here</p>
           <h1>We couldn&apos;t find that profile.</h1>
-          <Link className="profile-back-link" href="/map">Back to the map</Link>
+          <Link className="profile-back-link" href="/">Back to the map</Link>
         </section>
       </main>
     );
   }
-
-  const initial = profile.name.charAt(0).toUpperCase();
 
   return (
     <main className="profile-shell">
       <ProfileHeader />
       <div className="profile-content">
         <section className="profile-identity" aria-labelledby="profile-name">
-          <span className="profile-page-avatar" aria-hidden="true">{initial}</span>
+          {profile.avatar_url ? (
+            <ViewpointThumbnail
+              alt={`${profile.display_name}'s avatar`}
+              className="profile-page-avatar"
+              src={profile.avatar_url}
+            />
+          ) : (
+            <span className="profile-page-avatar" aria-hidden="true">
+              {profile.display_name.charAt(0).toUpperCase()}
+            </span>
+          )}
           <div>
             <p className="eyebrow">ViewFinder creator</p>
-            <h1 id="profile-name">{profile.name}</h1>
+            <h1 id="profile-name">{profile.display_name}</h1>
+            {profile.bio && <p className="profile-bio">{profile.bio}</p>}
           </div>
         </section>
 
         <dl className="profile-stats" aria-label="Profile statistics">
           <div>
             <dt>Viewpoints</dt>
-            <dd>{profile.viewpoints.length}</dd>
+            <dd>{profile.stats?.viewpoint_count ?? 0}</dd>
           </div>
           <div>
             <dt>Photos</dt>
-            <dd>{profile.photoCount}</dd>
+            <dd>{profile.stats?.photo_count ?? 0}</dd>
           </div>
           <div>
             <dt>Favorites received</dt>
-            <dd>{profile.favoriteCount}</dd>
+            <dd>{profile.stats?.favorite_count ?? 0}</dd>
           </div>
         </dl>
 

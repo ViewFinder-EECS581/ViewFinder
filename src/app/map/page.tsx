@@ -1,5 +1,5 @@
-import { DiscoveryMap } from "@/features/map/discovery-map";
+import { redirect } from "next/navigation";
 
 export default function MapPage() {
-  return <DiscoveryMap />;
+  redirect("/");
 }

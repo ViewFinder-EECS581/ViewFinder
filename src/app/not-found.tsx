@@ -12,7 +12,7 @@ export default function NotFound() {
         title="We couldn't find that page."
         description="The place or address may have changed."
         action={
-          <Link className="route-state-action" href="/map">
+          <Link className="route-state-action" href="/">
             Back to the map
           </Link>
         }

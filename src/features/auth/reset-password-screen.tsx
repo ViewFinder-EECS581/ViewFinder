@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LOGIN_PATH } from "@/lib/routes";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function ResetPasswordScreen({
@@ -155,7 +156,7 @@ export function ResetPasswordScreen({
             </p>
           )}
 
-          <Link className="text-button" href="/">
+          <Link className="text-button" href={LOGIN_PATH}>
             Back to sign in
           </Link>
         </div>

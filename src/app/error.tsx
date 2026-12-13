@@ -24,7 +24,7 @@ export default function ViewpointError({
         onRetry={reset}
       />
       <div className="route-state-actions">
-        <Link className="route-state-action" href="/map">
+        <Link className="route-state-action" href="/">
           Back to the map
         </Link>
       </div>

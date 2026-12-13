@@ -3398,3 +3398,22 @@ a {
   border: 1px solid #dfe5dc;
   border-radius: 4px;
 }
+
+.field textarea {
+  padding: 12px 14px;
+  border: 1px solid #e6e8e0;
+  border-radius: 4px;
+  background: #fdfdfb;
+  font: inherit;
+  font-weight: 400;
+}
+
+img.profile-page-avatar {
+  object-fit: cover;
+}
+
+.profile-bio {
+  max-width: 60ch;
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
