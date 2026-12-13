@@ -13,7 +13,8 @@ begin
   select
     (select count(*) from owned)::int,
     ((select count(*) from owned)
-      + (select count(*) from public.viewpoint_images i join owned o on o.id = i.viewpoint_id where i.position > 0))::int,
+      + (select count(*) from public.viewpoint_images i join public.viewpoints v on v.id = i.viewpoint_id
+         where i.user_id = target and i.position > 0 and not v.hidden))::int,
     (select count(*) from public.saved_viewpoints s join owned o on o.id::text = s.viewpoint_id)::int;
 end;
 $$;

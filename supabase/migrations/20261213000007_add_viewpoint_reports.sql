@@ -79,3 +79,26 @@ create policy "Admins can moderate viewpoints" on public.viewpoints for update t
 drop policy if exists "Admins can remove viewpoints" on public.viewpoints;
 create policy "Admins can remove viewpoints" on public.viewpoints for delete to authenticated
   using ((select public.is_admin()));
+
+drop policy if exists "Viewpoint images are publicly readable" on public.viewpoint_images;
+create policy "Viewpoint images are publicly readable" on public.viewpoint_images for select
+  using (not exists (select 1 from public.viewpoints v where v.id = viewpoint_images.viewpoint_id and v.hidden and v.user_id is distinct from (select auth.uid()) and not (select public.is_admin())));
+
+drop policy if exists "Viewpoint categories are publicly readable" on public.viewpoint_categories;
+create policy "Viewpoint categories are publicly readable" on public.viewpoint_categories for select
+  using (not exists (select 1 from public.viewpoints v where v.id = viewpoint_categories.viewpoint_id and v.hidden and v.user_id is distinct from (select auth.uid()) and not (select public.is_admin())));
+
+drop policy if exists "Reviews are publicly readable" on public.viewpoint_reviews;
+create policy "Reviews are publicly readable" on public.viewpoint_reviews for select
+  using (not exists (select 1 from public.viewpoints v where v.id::text = viewpoint_reviews.viewpoint_id and v.hidden and v.user_id is distinct from (select auth.uid()) and not (select public.is_admin())));
+
+drop policy if exists "Signed-in users can add viewpoint photos" on public.viewpoint_images;
+create policy "Signed-in users can add viewpoint photos" on public.viewpoint_images for insert to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and position >= 0 and position <= 9
+    and split_part(media_path, '/', 1) = (select auth.uid())::text
+    and image_url like ('%/storage/v1/object/public/viewpoints/' || media_path)
+    and exists (select 1 from public.viewpoints where viewpoints.id = viewpoint_images.viewpoint_id and not viewpoints.hidden)
+    and (position > 0 or exists (select 1 from public.viewpoints where viewpoints.id = viewpoint_images.viewpoint_id and viewpoints.user_id = (select auth.uid())))
+  );

@@ -1,6 +1,11 @@
 alter table public.viewpoint_images
   add column if not exists user_id uuid default auth.uid() references auth.users (id) on delete set null;
 
+update public.viewpoint_images i
+  set user_id = u.id
+  from auth.users u
+  where i.user_id is null and u.id::text = split_part(i.media_path, '/', 1);
+
 revoke insert, update, delete, truncate, references, trigger on public.viewpoint_images from anon;
 grant delete on public.viewpoint_images to authenticated;
 

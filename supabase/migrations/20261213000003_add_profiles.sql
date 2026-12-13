@@ -31,7 +31,6 @@ begin
     new.id,
     coalesce(
       nullif(left(btrim(new.raw_user_meta_data ->> 'display_name'), 100), ''),
-      nullif(left(split_part(new.email, '@', 1), 100), ''),
       'Explorer'
     )
   )
@@ -50,7 +49,6 @@ select
   id,
   coalesce(
     nullif(left(btrim(raw_user_meta_data ->> 'display_name'), 100), ''),
-    nullif(left(split_part(email, '@', 1), 100), ''),
     'Explorer'
   )
 from auth.users
