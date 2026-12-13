@@ -63,6 +63,24 @@ Publishing is blocked, with a link to the saved viewpoint, when both of these ma
 
 Any signed-in user can add photos from a saved viewpoint's page with **Upload more photos**, up to 10 per viewpoint. The built-in sample viewpoints are not stored in Supabase, so they are not checked and cannot take extra photos.
 
+## Basemaps
+
+The map toggle in the map tools (the satellite button, above **Near Me**) switches between two basemaps. The camera (center, zoom, pitch, bearing), the selected viewpoint, clusters, the **Near Me** location marker and any manually placed pin are kept when switching.
+
+- **Street (default):** [OpenFreeMap](https://openfreemap.org) Liberty style, or the style in `NEXT_PUBLIC_MAP_STYLE_URL`. The 3D buildings layer uses this style's `openmaptiles` source, so it is shown only in street view. Map data © OpenStreetMap contributors, shown in the map's attribution control.
+- **Satellite:** EOX [Sentinel-2 cloudless](https://s2maps.eu) 2016 imagery, WMTS layer `s2cloudless_3857` from `https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml`, loaded as 256 px tiles from `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg`. The imagery has about 10 m resolution; past zoom 17 the map enlarges the zoom 17 tiles.
+  - **License:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+  - **Attribution** (shown in the map's attribution control whenever satellite view is on): "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)".
+  - **Why 2016:** EOX's capabilities list the 2016 and 2017 layers under CC BY 4.0, while 2018 and later are CC BY-NC-SA 4.0 (non-commercial, share-alike). CC BY only requires attribution, so it stays usable if the project is ever deployed commercially.
+  - The tiles come from EOX's public tile service. CC BY covers the imagery; heavy production use may also need to respect EOX's service terms.
+- **Fallback:** if satellite tiles fail to load (for example, the EOX host is unreachable), the map returns to street view once and announces "Satellite imagery is unavailable right now". Pressing the toggle again retries.
+- **Fonts:** the satellite style uses the same OpenFreeMap glyphs as Liberty so the cluster counts (Noto Sans Bold) render in both views.
+- There is no Content Security Policy today. If one is added, it must allow images and fetches from `tiles.openfreemap.org` and `tiles.maps.eox.at`.
+
+## Sharing viewpoints
+
+**Share** on the map's selected-place card and on each viewpoint page copies `<current origin>/viewpoints/<id>`. The link is built from the site's own origin and the viewpoint's database id, so it stays valid across deployments and domains. If the browser refuses clipboard access, Share opens the system share sheet when one exists; otherwise it shows the link in a read-only, pre-selected field labelled "Copy this link". Manually placed pins have no viewpoint page until submitted, so they have no Share button.
+
 ## Deploy to Vercel
 
 The app uses Next.js server features (including Proxy and route handlers), so deploy it as a Next.js project rather than a static export. Vercel detects the framework and uses the existing `npm run build` script. The upload form sends media directly from the browser to Supabase Storage, avoiding serverless request-size limits; the authenticated user's folder policy still controls writes.
