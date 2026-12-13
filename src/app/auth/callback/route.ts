@@ -26,9 +26,17 @@ export async function GET(request: Request) {
   }
 
   if (isRecovery) {
-    return NextResponse.redirect(
+    const response = NextResponse.redirect(
       new URL("/reset-password", origin),
     );
+    response.cookies.set("vf_recovery", "1", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 900,
+      path: "/reset-password",
+    });
+    return response;
   }
 
   return NextResponse.redirect(new URL("/map", origin));

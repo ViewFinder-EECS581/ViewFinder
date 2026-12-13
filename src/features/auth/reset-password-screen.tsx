@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { clearRecoveryCookie } from "./clear-recovery-cookie";
 
 export function ResetPasswordScreen({
   validSession,
@@ -59,6 +60,10 @@ export function ResetPasswordScreen({
       if (signOutError) {
         console.error("Sign out failed after password update.");
       }
+
+      await clearRecoveryCookie().catch(() =>
+        console.error("Could not clear the recovery cookie."),
+      );
 
       setSuccess(true);
     } catch (submitError) {

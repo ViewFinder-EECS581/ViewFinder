@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PHOTOS_PER_VIEWPOINT, parseMediaReferences } from "@/features/upload/upload-service";
 import { getMediaPaths } from "@/features/upload/media-paths";
+import { verifyStoredMedia } from "@/features/upload/verify-stored-media";
 
 // Adds already-uploaded photos to an existing viewpoint.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,13 +22,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
   // The files are already stored, so remove them whenever they can't be added.
+  const mediaPaths = photos.flatMap(({ mediaPath }) => getMediaPaths(mediaPath));
   async function fail(error: string, status: number) {
-    const { error: cleanupError } = await supabase.storage
-      .from(bucket)
-      .remove(photos!.flatMap(({ mediaPath }) => getMediaPaths(mediaPath)));
+    const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
     if (cleanupError) console.error("Could not clean up uploaded photos:", cleanupError.message);
     return Response.json({ error }, { status });
   }
+
+  const verified = await verifyStoredMedia(supabase.storage.from(bucket), mediaPaths).catch(() => null);
+  if (verified === null) {
+    return Response.json({ error: "Could not verify the uploaded photos. Try again." }, { status: 503 });
+  }
+  if (!verified) return fail("The uploaded photos could not be verified. Please upload them again.", 422);
 
   const [viewpoint, images] = await Promise.all([
     supabase.from("viewpoints").select("id").eq("id", id).maybeSingle(),
