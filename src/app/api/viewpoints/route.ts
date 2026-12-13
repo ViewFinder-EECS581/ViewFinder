@@ -8,6 +8,7 @@ import {
   findExistingViewpoint,
 } from "@/features/upload/find-existing-viewpoint";
 import { getMediaPaths } from "@/features/upload/media-paths";
+import { verifyStoredMedia } from "@/features/upload/verify-stored-media";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -242,12 +243,9 @@ export async function POST(request: Request) {
   const bucket = getStorageBucket();
   const storage = supabase.storage.from(bucket);
 
-  // Optimized photos need both their full-size and thumbnail objects.
   try {
-    const results = await Promise.all(
-      mediaPaths.map((path) => storage.exists(path)),
-    );
-    if (results.some((result) => result.error || !result.data)) {
+    if (!(await verifyStoredMedia(storage, mediaPaths))) {
+      await storage.remove(mediaPaths);
       return Response.json(
         { error: "The uploaded media could not be verified. Please upload it again." },
         { status: 422 },

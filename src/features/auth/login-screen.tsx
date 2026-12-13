@@ -7,6 +7,7 @@ import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { safeNextPath } from "@/lib/safe-next-path";
 
 type AuthMode = "login" | "signup" | "forgot";
 
@@ -84,9 +85,7 @@ export function LoginScreen({
       }
 
       const next = new URLSearchParams(window.location.search).get("next");
-      const destination =
-        next?.startsWith("/") && !next.startsWith("//") ? next : "/map";
-      router.replace(destination);
+      router.replace(safeNextPath(next, window.location.origin));
       router.refresh();
     } catch (submitError) {
       if (mode === "forgot") {

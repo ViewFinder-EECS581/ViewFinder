@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ResetPasswordScreen } from "@/features/auth/reset-password-screen";
+import { isRecentRecovery } from "@/features/auth/recovery-session";
 
 export default async function ResetPasswordPage({
   searchParams,
@@ -8,15 +9,11 @@ export default async function ResetPasswordPage({
 }) {
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getClaims();
 
   return (
     <ResetPasswordScreen
-      validSession={Boolean(user) && !error && !params.error}
+      validSession={!error && isRecentRecovery(data?.claims.amr) && !params.error}
     />
   );
 }
