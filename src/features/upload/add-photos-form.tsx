@@ -37,7 +37,7 @@ export function AddPhotosForm({ id }: { id: string }) {
 
   useEffect(() => {
     if (auth.status === "signed-out") {
-      router.replace(`/?next=${encodeURIComponent(`${detailUrl}/photos`)}`);
+      router.replace(`/login?next=${encodeURIComponent(`${detailUrl}/photos`)}`);
     }
   }, [auth.status, detailUrl, router]);
 

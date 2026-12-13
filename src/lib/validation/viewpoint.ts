@@ -6,17 +6,19 @@ import { richTextText, sanitizeRichTextJson } from "../../features/viewpoints/ri
 // /api/viewpoints/validate calls it as the authoritative check.
 
 export const TITLE_MAX_LENGTH = 80;
+export const AREA_MAX_LENGTH = 80;
 export const DESCRIPTION_MAX_LENGTH = 2000;
 export const LATITUDE_MIN = -90;
 export const LATITUDE_MAX = 90;
 export const LONGITUDE_MIN = -180;
 export const LONGITUDE_MAX = 180;
 
-export type ViewpointField = "title" | "description" | "latitude" | "longitude";
+export type ViewpointField = "title" | "description" | "latitude" | "longitude" | "area";
 export type ViewpointFieldErrors = Partial<Record<ViewpointField, string>>;
 
 export type ValidViewpointInput = {
   title: string;
+  area: string;
   description: JSONContent;
   descriptionText: string;
   latitude: number;
@@ -48,6 +50,11 @@ export function validateViewpointInput(input: unknown): ViewpointValidationResul
     fieldErrors.title = `Keep the title to ${TITLE_MAX_LENGTH} characters or fewer.`;
   }
 
+  const area = typeof record.area === "string" ? record.area.trim() : "";
+  if (area.length > AREA_MAX_LENGTH) {
+    fieldErrors.area = `Keep the neighborhood or city to ${AREA_MAX_LENGTH} characters or fewer.`;
+  }
+
   // The limit applies to the visible text, so formatting marks and list
   // structure don't count against it. Sanitizing here also means the server
   // never trusts rich-text JSON straight from the client.
@@ -77,7 +84,7 @@ export function validateViewpointInput(input: unknown): ViewpointValidationResul
 
   return {
     ok: true,
-    value: { title, description, descriptionText, latitude, longitude },
+    value: { title, area, description, descriptionText, latitude, longitude },
   };
 }
 

@@ -281,7 +281,7 @@ export async function POST(request: Request) {
       id: randomUUID(),
       user_id: user.id,
       title: validation.value.title,
-      area: "Uploaded viewpoint",
+      area: validation.value.area || "Uploaded viewpoint",
       latitude: validation.value.latitude,
       longitude: validation.value.longitude,
       description: validation.value.description,
