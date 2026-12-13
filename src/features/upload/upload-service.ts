@@ -1,6 +1,7 @@
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const MAX_RECORDING_SECONDS = 10;
+export const MAX_PHOTOS_PER_VIEWPOINT = 10;
 
 export const ALLOWED_PHOTO_TYPES = [
   "image/png",
@@ -170,4 +171,40 @@ export function validatePhoto(
     throw new MediaUploadError("The declared file type does not match the image.");
   }
   return detectedType;
+}
+
+export type MediaReference = { mediaPath: string; photoName: string };
+
+/**
+ * Checks the stored-file references sent when saving a viewpoint. Each must be
+ * in the user's own storage folder, and only photos can be combined. The first
+ * reference is the cover. Returns null if anything is invalid.
+ */
+export function parseMediaReferences(
+  references: unknown[],
+  userId: string,
+): MediaReference[] | null {
+  if (references.length < 1 || references.length > MAX_PHOTOS_PER_VIEWPOINT) {
+    return null;
+  }
+  const extensions = references.length > 1 ? "png|jpg|webp" : "png|jpg|webp|mp4|webm";
+  const fileName = new RegExp(`^[0-9a-f-]{36}\\.(${extensions})$`, "i");
+  const parsed: MediaReference[] = [];
+  for (const reference of references) {
+    const { mediaPath, photoName } = (reference ?? {}) as Record<string, unknown>;
+    if (typeof mediaPath !== "string" || typeof photoName !== "string") return null;
+    const parts = mediaPath.split("/");
+    if (
+      parts.length !== 2 ||
+      parts[0] !== userId ||
+      !fileName.test(parts[1]) ||
+      !photoName.trim() ||
+      photoName.length > 255 ||
+      parsed.some((other) => other.mediaPath === mediaPath)
+    ) {
+      return null;
+    }
+    parsed.push({ mediaPath, photoName: photoName.trim() });
+  }
+  return parsed;
 }

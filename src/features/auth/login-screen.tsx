@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type AuthMode = "login" | "signup";
+type AuthMode = "login" | "signup" | "forgot";
 
 export function LoginScreen({
   confirmationError = false,
@@ -25,6 +25,12 @@ export function LoginScreen({
   );
   const [notice, setNotice] = useState("");
 
+  function changeMode(nextMode: AuthMode) {
+    setMode(nextMode);
+    setError("");
+    setNotice("");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -37,6 +43,23 @@ export function LoginScreen({
 
     try {
       const supabase = createSupabaseBrowserClient();
+
+      if (mode === "forgot") {
+        const { error: resetError } =
+          await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
+          });
+
+        if (resetError) {
+          console.error("Password reset request failed:", resetError.code);
+        }
+
+        setNotice(
+          "If an account exists for this email, you will receive a password reset link.",
+        );
+        return;
+      }
+
       if (mode === "signup") {
         const name = String(formData.get("name") ?? "").trim();
         const { data, error: signUpError } = await supabase.auth.signUp({
@@ -66,11 +89,17 @@ export function LoginScreen({
       router.replace(destination);
       router.refresh();
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Authentication failed. Please try again.",
-      );
+      if (mode === "forgot") {
+        setNotice(
+          "If an account exists for this email, you will receive a password reset link.",
+        );
+      } else {
+        setError(
+          submitError instanceof Error
+            ? submitError.message
+            : "Authentication failed. Please try again.",
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -90,12 +119,18 @@ export function LoginScreen({
           <div className="login-heading">
             <span className="eyebrow">Welcome to ViewFinder</span>
             <h2>
-              {mode === "login" ? "Find your way back." : "Leave your mark."}
+              {mode === "forgot"
+                ? "Reset your password."
+                : mode === "login"
+                  ? "Find your way back."
+                  : "Leave your mark."}
             </h2>
             <p>
-              {mode === "login"
-                ? "Sign in to pick up where you left off."
-                : "Create an account to save the places you find."}
+              {mode === "forgot"
+                ? "Enter your email to receive a password reset link."
+                : mode === "login"
+                  ? "Sign in to pick up where you left off."
+                  : "Create an account to save the places you find."}
             </p>
           </div>
 
@@ -104,11 +139,8 @@ export function LoginScreen({
               className={mode === "login" ? "auth-tab active" : "auth-tab"}
               type="button"
               aria-pressed={mode === "login"}
-              onClick={() => {
-                setMode("login");
-                setError("");
-                setNotice("");
-              }}
+              disabled={submitting}
+              onClick={() => changeMode("login")}
             >
               Sign in
             </button>
@@ -116,11 +148,8 @@ export function LoginScreen({
               className={mode === "signup" ? "auth-tab active" : "auth-tab"}
               type="button"
               aria-pressed={mode === "signup"}
-              onClick={() => {
-                setMode("signup");
-                setError("");
-                setNotice("");
-              }}
+              disabled={submitting}
+              onClick={() => changeMode("signup")}
             >
               Create account
             </button>
@@ -148,28 +177,56 @@ export function LoginScreen({
                 type="email"
               />
             </label>
-            <label className="field">
-              <span>Password</span>
-              <Input
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                minLength={8}
-                name="password"
-                placeholder="At least 8 characters"
-                required
-                type="password"
-              />
-            </label>
+
+            {mode !== "forgot" && (
+              <label className="field">
+                <span>Password</span>
+                <Input
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={8}
+                  name="password"
+                  placeholder="At least 8 characters"
+                  required
+                  type="password"
+                />
+              </label>
+            )}
+
+            {mode === "login" && (
+              <button
+                className="text-button"
+                type="button"
+                disabled={submitting}
+                onClick={() => changeMode("forgot")}
+              >
+                Forgot password?
+              </button>
+            )}
+
             <Button className="auth-submit" disabled={submitting} type="submit">
               <span>
                 {submitting
                   ? "Please wait…"
-                  : mode === "login"
-                    ? "Sign in"
-                    : "Create account"}
+                  : mode === "forgot"
+                    ? "Send reset link"
+                    : mode === "login"
+                      ? "Sign in"
+                      : "Create account"}
               </span>
             </Button>
+
+            {mode === "forgot" && (
+              <button
+                className="text-button"
+                type="button"
+                disabled={submitting}
+                onClick={() => changeMode("login")}
+              >
+                Back to sign in
+              </button>
+            )}
           </form>
 
           {error && <p className="form-error" role="alert">{error}</p>}

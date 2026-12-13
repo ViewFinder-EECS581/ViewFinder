@@ -34,6 +34,7 @@ export type ViewpointRow = {
   captured_at: string | null;
   created_at: string;
   categories?: { category_value: string }[];
+  images?: { image_url: string; position: number }[];
 };
 
 const VIEWPOINT_COLUMNS =
@@ -61,6 +62,21 @@ async function attachCategories(rows: ViewpointRow[]): Promise<ViewpointRow[]> {
   return rows.map((row) => ({ ...row, categories: byViewpoint.get(row.id) ?? [] }));
 }
 
+// A failure here (for example, the migration has not been run yet) still leaves
+// the cover photo to show, so it does not fail the whole page.
+async function attachImages(row: ViewpointRow): Promise<ViewpointRow> {
+  const { data, error } = await createSupabaseBrowserClient()
+    .from("viewpoint_images")
+    .select("image_url,position")
+    .eq("viewpoint_id", row.id)
+    .order("position");
+  if (error) {
+    console.warn(`Could not load viewpoint photos: ${error.message}`);
+    return row;
+  }
+  return { ...row, images: data ?? [] };
+}
+
 export function mapViewpointRow(
   row: ViewpointRow,
   image: string,
@@ -77,6 +93,16 @@ export function mapViewpointRow(
     description,
     mediaType: /\.(mp4|webm)$/i.test(row.media_path) ? "video" : "image",
     image,
+    // The cover comes first even when it has no viewpoint_images row of its own,
+    // which is the case once photos are added to a one-photo viewpoint.
+    images: row.images?.length
+      ? [...new Set([
+          row.image_url,
+          ...[...row.images]
+            .sort((a, b) => a.position - b.position)
+            .map(({ image_url }) => image_url),
+        ])].filter(Boolean)
+      : undefined,
     photoName: row.photo_name,
     photoPath: row.media_path,
     creator: row.creator ?? undefined,
@@ -119,13 +145,25 @@ export async function fetchSubmittedViewpoint(
     throw new Error(`Could not load viewpoint: ${error.message}`);
   }
 
-  return data ? fromRow((await attachCategories([data as ViewpointRow]))[0]) : undefined;
+  if (!data) return undefined;
+
+  const [row] = await attachCategories([data as ViewpointRow]);
+  return fromRow(await attachImages(row));
 }
 
 export function getAllViewpoints(
   submitted: SubmittedViewpoint[] = [],
 ): (Viewpoint | SubmittedViewpoint)[] {
-  return [...mockViewpoints, ...submitted];
+  const mocksWithoutSubmittedCopies = mockViewpoints.filter(
+    (mock) =>
+      !submitted.some(
+        (viewpoint) =>
+          viewpoint.name === mock.name &&
+          viewpoint.latitude === mock.latitude &&
+          viewpoint.longitude === mock.longitude,
+      ),
+  );
+  return [...mocksWithoutSubmittedCopies, ...submitted];
 }
 
 export function getMockViewpoint(id: string): Viewpoint | undefined {

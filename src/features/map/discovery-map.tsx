@@ -21,44 +21,54 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Bookmark,
   Compass,
   Crosshair,
   ListFilter,
   LocateFixed,
+  Map as MapIcon,
   MapPin,
   Menu,
   Navigation,
   Pencil,
+  Satellite,
   Search,
   SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
-import {
-  lightingAstronomyCategories,
-  mockViewpoints,
-  type LightingAstronomyCategory,
-  type Viewpoint,
-} from "@/lib/mock-viewpoints";
+import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
   fetchSubmittedViewpoints,
   getAllViewpoints,
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
-import { BaseMap } from "@/features/map/base-map";
+import {
+  BaseMap,
+  SATELLITE_SOURCE_ID,
+  type Basemap,
+  type MapErrorEvent,
+} from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
+import { ShareButton } from "@/features/viewpoints/share-button";
 import { formatCoordinates } from "@/features/viewpoints/detail-model";
-import { categoriesForValues, categoryGroups } from "@/lib/categories";
+import {
+  categoriesForValues,
+  categoryGroups,
+  type CategoryValue,
+} from "@/lib/categories";
 import {
   PHOTO_ACCEPT,
   getFriendlyUploadError,
 } from "@/features/upload/upload-service";
+import { DuplicateNotice } from "@/features/upload/duplicate-notice";
+import type { ExistingViewpoint } from "@/features/upload/find-existing-viewpoint";
 import {
   getOnboardingDismissedSnapshot,
   rememberOnboardingDismissal,
   subscribeToOnboarding,
 } from "@/features/map/onboarding";
-import { filterViewpointsByLightingAstronomy } from "@/features/map/lighting-astronomy-filter";
+import { filterViewpointsByCategories } from "@/features/map/category-filter";
 import {
   findNearby,
   formatMiles,
@@ -80,6 +90,8 @@ const initialMapView = {
   bearing: -18,
 };
 
+const emptySubscribe = () => () => {};
+
 export function DiscoveryMap() {
   const mapRef = useRef<MapRef>(null);
   const router = useRouter();
@@ -90,13 +102,15 @@ export function DiscoveryMap() {
   const [manualPinPhoto, setManualPinPhoto] = useState<File | null>(null);
   const [manualPinSubmitting, setManualPinSubmitting] = useState(false);
   const [manualPinError, setManualPinError] = useState("");
+  const [manualPinDuplicate, setManualPinDuplicate] =
+    useState<ExistingViewpoint | null>(null);
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [sort, setSort] = useState<ViewpointSort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedCategories, setSelectedCategories] = useState<
-    LightingAstronomyCategory[]
-  >([]);
+  const [selectedCategories, setSelectedCategories] = useState<CategoryValue[]>(
+    [],
+  );
   const [submittedViewpoints, setSubmittedViewpoints] = useState<
     SubmittedViewpoint[]
   >([]);
@@ -109,6 +123,10 @@ export function DiscoveryMap() {
   const [nearMeOpen, setNearMeOpen] = useState(false);
   const [origin, setOrigin] = useState<Coordinates | null>(null);
   const [radius, setRadius] = useState(RADIUS_DEFAULT_MILES);
+  const [basemap, setBasemap] = useState<Basemap>("street");
+  const [basemapNotice, setBasemapNotice] = useState("");
+  // One fallback per satellite attempt: every failed tile fires its own error.
+  const satelliteFallbackHandledRef = useRef(false);
   const onboardingDismissed = useSyncExternalStore(
     subscribeToOnboarding,
     getOnboardingDismissedSnapshot,
@@ -181,7 +199,7 @@ export function DiscoveryMap() {
   }, [dismissOnboarding, onboardingOpen]);
 
   const categoryFilteredViewpoints = useMemo(
-    () => filterViewpointsByLightingAstronomy(viewpoints, selectedCategories),
+    () => filterViewpointsByCategories(viewpoints, selectedCategories),
     [selectedCategories, viewpoints],
   );
   // Search and any attribute filters belong here, before the radius is applied.
@@ -193,7 +211,7 @@ export function DiscoveryMap() {
         `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
     );
   }, [categoryFilteredViewpoints, search]);
-  function toggleCategory(category: LightingAstronomyCategory) {
+  function toggleCategory(category: CategoryValue) {
     setSelectedCategories((current) =>
       current.includes(category)
         ? current.filter((selectedCategory) => selectedCategory !== category)
@@ -216,6 +234,19 @@ export function DiscoveryMap() {
     (manualPin?.id === selected.id ? manualPin : undefined) ??
     visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
     visibleViewpoints[0];
+
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
+  const directionsHref = !activeSelection
+    ? ""
+    : isClient
+      ? getDirectionsUrl(activeSelection.latitude, activeSelection.longitude)
+      : `https://www.google.com/maps/dir/?api=1&destination=${activeSelection.latitude}%2C${activeSelection.longitude}&travelmode=driving`;
+
   const viewpointGeoJson = useMemo(
     () => buildViewpointGeoJson(mapViewpoints, activeSelection?.id),
     [activeSelection?.id, mapViewpoints],
@@ -281,6 +312,7 @@ export function DiscoveryMap() {
     setManualPin(pin);
     setManualPinPhoto(null);
     setManualPinError("");
+    setManualPinDuplicate(null);
     setManualPinSubmitting(false);
     setManualPinEditing(true);
     setSelected(pin);
@@ -298,6 +330,7 @@ export function DiscoveryMap() {
 
     setManualPinSubmitting(true);
     setManualPinError("");
+    setManualPinDuplicate(null);
     try {
       const uploadData = new FormData();
       uploadData.append("media", manualPinPhoto);
@@ -340,7 +373,12 @@ export function DiscoveryMap() {
       const saved = (await saveResponse.json()) as {
         viewpoint?: { id: string };
         error?: string;
+        duplicate?: ExistingViewpoint;
       };
+      if (saved.duplicate) {
+        setManualPinDuplicate(saved.duplicate);
+        return;
+      }
       if (!saveResponse.ok || !saved.viewpoint?.id) {
         throw new Error(saved.error ?? "The viewpoint could not be saved.");
       }
@@ -365,6 +403,25 @@ export function DiscoveryMap() {
         error instanceof Error ? error.message : "Could not sign out.",
       );
     }
+  }
+
+  function toggleBasemap() {
+    setBasemapNotice("");
+    if (basemap === "street") satelliteFallbackHandledRef.current = false;
+    setBasemap(basemap === "street" ? "satellite" : "street");
+  }
+
+  function handleMapError(event: MapErrorEvent) {
+    if (event.sourceId !== SATELLITE_SOURCE_ID) {
+      // Keep MapLibre's default logging, which a custom onError replaces.
+      console.error(event.error);
+      return;
+    }
+    if (satelliteFallbackHandledRef.current) return;
+    satelliteFallbackHandledRef.current = true;
+    console.warn("Satellite tiles failed; using street view.", event.error);
+    setBasemap("street");
+    setBasemapNotice("Satellite imagery is unavailable right now");
   }
 
   function handleMapClick(event: MapLayerMouseEvent) {
@@ -512,7 +569,11 @@ export function DiscoveryMap() {
           </button>
           <button
             aria-expanded={filtersOpen}
-            className={filtersOpen ? "quiet-button active" : "quiet-button"}
+            className={
+              filtersOpen || selectedCategories.length > 0
+                ? "quiet-button active"
+                : "quiet-button"
+            }
             onClick={() => {
               setNearMeOpen(false);
               setFiltersOpen(!filtersOpen);
@@ -520,21 +581,31 @@ export function DiscoveryMap() {
             type="button"
           >
             <SlidersHorizontal aria-hidden="true" size={16} />
-            <span>Filters</span>
+            <span>
+              Filters
+              {selectedCategories.length > 0 &&
+                ` (${selectedCategories.length})`}
+            </span>
           </button>
           <span className="topbar-divider" />
           {auth.status === "signed-in" ? (
-            <button
-              aria-label="Sign out"
-              className="profile-chip"
-              onClick={handleSignOut}
-              type="button"
-            >
-              <span className="profile-avatar">
-                {profileName.charAt(0).toUpperCase()}
-              </span>
-              <span>Sign out</span>
-            </button>
+            <>
+              <Link className="quiet-button" href="/saved">
+                <Bookmark aria-hidden="true" size={16} />
+                <span>Saved</span>
+              </Link>
+              <button
+                aria-label="Sign out"
+                className="profile-chip"
+                onClick={handleSignOut}
+                type="button"
+              >
+                <span className="profile-avatar">
+                  {profileName.charAt(0).toUpperCase()}
+                </span>
+                <span>Sign out</span>
+              </button>
+            </>
           ) : (
             <Link
               aria-label="Sign in or create an account"
@@ -568,7 +639,9 @@ export function DiscoveryMap() {
         pitch={initialMapView.pitch}
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
+        basemap={basemap}
         onClick={handleMapClick}
+        onError={handleMapError}
         onContextMenu={(event) => {
           event.originalEvent.preventDefault();
           placeManualPin(event.lngLat.lng, event.lngLat.lat);
@@ -627,7 +700,8 @@ export function DiscoveryMap() {
             layout={{
               "text-field": ["get", "point_count_abbreviated"],
               "text-size": 12,
-              "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+              // OpenFreeMap serves Noto Sans; "Open Sans Bold" returns 404.
+              "text-font": ["Noto Sans Bold"],
             }}
             paint={{
               "text-color": "#fff",
@@ -702,31 +776,33 @@ export function DiscoveryMap() {
 
       {filtersOpen && (
         <div className="filter-popover">
-          <div>
-            <strong>Lighting &amp; astronomy</strong>
-            <p>Find places for the light or event you want to see.</p>
-          </div>
-          <div className="filter-options">
-            {lightingAstronomyCategories.map((category) => (
-              <button
-                aria-pressed={selectedCategories.includes(category.value)}
-                key={category.value}
-                onClick={() => toggleCategory(category.value)}
-                type="button"
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-          <div className="filter-coming-soon">
-            <span>More categories coming soon</span>
-            <button disabled type="button">
-              Water
+          <p>Places must match every filter you select.</p>
+          {categoryGroups.map((group) => (
+            <fieldset className="filter-group" key={group.value}>
+              <legend>{group.label}</legend>
+              <div className="filter-options">
+                {group.categories.map((category) => (
+                  <button
+                    aria-pressed={selectedCategories.includes(category.value)}
+                    key={category.value}
+                    onClick={() => toggleCategory(category.value)}
+                    type="button"
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {selectedCategories.length > 0 && (
+            <button
+              className="filter-clear"
+              onClick={() => setSelectedCategories([])}
+              type="button"
+            >
+              Clear filters
             </button>
-            <button disabled type="button">
-              Forest
-            </button>
-          </div>
+          )}
         </div>
       )}
 
@@ -799,25 +875,25 @@ export function DiscoveryMap() {
             <div className="empty-search">
               <Search size={18} />
               <p>
-                {!origin
-                  ? "No places match that search."
-                  : search.trim()
+                {origin
+                  ? search.trim() || selectedCategories.length > 0
                     ? `No matching places within ${radius} miles.`
-                    : `No places within ${radius} miles.`}
+                    : `No places within ${radius} miles.`
+                  : selectedCategories.length > 0
+                    ? "No places match all of your filters."
+                    : "No places match that search."}
               </p>
-              {search.trim() ? (
-                <>
-                  <button type="button" onClick={() => setSearch("")}>
-                    Clear search
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategories([])}
-                  >
-                    Clear filters
-                  </button>
-                </>
-              ) : (
+              {search.trim() && (
+                <button type="button" onClick={() => setSearch("")}>
+                  Clear search
+                </button>
+              )}
+              {selectedCategories.length > 0 && (
+                <button type="button" onClick={() => setSelectedCategories([])}>
+                  Clear filters
+                </button>
+              )}
+              {origin && (
                 <button type="button" onClick={() => setOrigin(null)}>
                   Clear Near Me
                 </button>
@@ -957,6 +1033,9 @@ export function DiscoveryMap() {
                   {manualPinError}
                 </p>
               )}
+              {manualPinDuplicate && (
+                <DuplicateNotice viewpoint={manualPinDuplicate} />
+              )}
               <button
                 className="manual-pin-submit"
                 disabled={manualPinSubmitting}
@@ -1027,16 +1106,19 @@ export function DiscoveryMap() {
                   <a
                     aria-label={`Get directions to ${activeSelection.name}`}
                     className="round-arrow directions-arrow"
-                    href={getDirectionsUrl(
-                      activeSelection.latitude,
-                      activeSelection.longitude,
-                    )}
+                    href={directionsHref}
                     rel="noopener noreferrer"
                     target="_blank"
                     title="Get directions"
                   >
                     <Navigation aria-hidden="true" size={16} />
                   </a>
+                  <ShareButton
+                    key={activeSelection.id}
+                    variant="icon"
+                    viewpointId={activeSelection.id}
+                    viewpointName={activeSelection.name}
+                  />
                 </>
               )}
             </div>
@@ -1044,7 +1126,27 @@ export function DiscoveryMap() {
         </section>
       )}
 
+      <p className="basemap-notice" role="status">
+        {basemapNotice}
+      </p>
+
       <div className="map-tools">
+        <button
+          aria-label="Satellite view"
+          aria-pressed={basemap === "satellite"}
+          className="icon-button basemap-toggle"
+          onClick={toggleBasemap}
+          title={
+            basemap === "satellite" ? "Switch to street view" : "Satellite view"
+          }
+          type="button"
+        >
+          {basemap === "satellite" ? (
+            <MapIcon aria-hidden="true" size={17} />
+          ) : (
+            <Satellite aria-hidden="true" size={17} />
+          )}
+        </button>
         {/* The top-bar actions are hidden on phones, so repeat Near Me here. */}
         <button
           aria-expanded={nearMeOpen}
