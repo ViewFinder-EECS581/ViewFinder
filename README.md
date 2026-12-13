@@ -46,13 +46,23 @@
 1. Install Node.js 20.9 or newer.
 2. Install dependencies: `npm install`
 3. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project’s Connect dialog.
-4. Apply the SQL files in `supabase/migrations/` to the Supabase project, in filename order (Supabase CLI or SQL Editor). The last one, `allow_adding_viewpoint_photos`, needs the `viewpoint_images` table to exist already; none of these files creates it.
+4. Apply the SQL files in `supabase/migrations/` to the Supabase project, in filename order (see [Database](#database)).
 5. Start the development server: `npm run dev`
 6. Open [http://localhost:3000](http://localhost:3000)
 
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
 The `viewpoints` Storage bucket is public for photo viewing. Its insert policy limits authenticated uploads to each user’s own user-ID folder. The `viewpoints` table permits public reads and authenticated inserts for the signed-in owner. RLS remains the access-control boundary; do not expose a Supabase secret key in client code or commit `.env.local`.
+
+## Database
+
+Apply every file in `supabase/migrations/` in filename order, with `npx supabase db push` or by pasting each into the SQL Editor. Each file is safe to rerun.
+
+To make a user an admin (can see and clear reports, hide, unhide and delete any viewpoint), run in the SQL Editor, then have the user sign in again:
+
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '...';
+```
 
 ## Seed sample viewpoints
 

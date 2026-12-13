@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateViewpointInput } from "@/lib/validation/viewpoint";
-import { isCategoryValue } from "@/lib/categories";
+import { allCategories, isCategoryValue } from "@/lib/categories";
 import { parseMediaReferences } from "@/features/upload/upload-service";
 import {
   DUPLICATE_MESSAGE,
@@ -223,7 +223,7 @@ export async function POST(request: Request) {
 
   if (
     !Array.isArray(requestedCategories) ||
-    requestedCategories.length > 17 ||
+    requestedCategories.length > allCategories.length ||
     !requestedCategories.every(isCategoryValue) ||
     new Set(requestedCategories).size !== requestedCategories.length
   ) {

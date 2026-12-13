@@ -25,6 +25,7 @@ export type Database = {
           creator: string | null;
           captured_at: string | null;
           created_at: string;
+          hidden: boolean;
         };
         Insert: {
           id?: string;
@@ -41,6 +42,7 @@ export type Database = {
           creator?: string | null;
           captured_at?: string | null;
           created_at?: string;
+          hidden?: boolean;
         };
         Update: {
           id?: string;
@@ -57,6 +59,7 @@ export type Database = {
           creator?: string | null;
           captured_at?: string | null;
           created_at?: string;
+          hidden?: boolean;
         };
         Relationships: [];
       };
@@ -69,6 +72,7 @@ export type Database = {
           photo_name: string;
           position: number;
           created_at: string;
+          user_id: string | null;
         };
         Insert: {
           id?: string;
@@ -78,6 +82,7 @@ export type Database = {
           photo_name: string;
           position: number;
           created_at?: string;
+          user_id?: string | null;
         };
         Update: {
           id?: string;
@@ -87,6 +92,7 @@ export type Database = {
           photo_name?: string;
           position?: number;
           created_at?: string;
+          user_id?: string | null;
         };
         Relationships: [];
       };
@@ -142,9 +148,76 @@ export type Database = {
         };
         Relationships: [];
       };
+      profiles: {
+        Row: {
+          id: string;
+          display_name: string;
+          avatar_url: string | null;
+          bio: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          display_name: string;
+          avatar_url?: string | null;
+          bio?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          display_name?: string;
+          avatar_url?: string | null;
+          bio?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      viewpoint_reports: {
+        Row: {
+          viewpoint_id: string;
+          user_id: string;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          viewpoint_id: string;
+          user_id?: string;
+          reason: string;
+          created_at?: string;
+        };
+        Update: {
+          viewpoint_id?: string;
+          user_id?: string;
+          reason?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Views: {
+      viewpoint_rating_summary: {
+        Row: {
+          viewpoint_id: string;
+          average_rating: number;
+          review_count: number;
+        };
+        Relationships: [];
+      };
+    };
+    Functions: {
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+      profile_stats: {
+        Args: { target: string };
+        Returns: {
+          viewpoint_count: number;
+          photo_count: number;
+          favorite_count: number;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
