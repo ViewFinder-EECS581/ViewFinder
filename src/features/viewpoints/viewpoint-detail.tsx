@@ -30,6 +30,7 @@ import {
 } from "@/features/viewpoints/detail-model";
 import { MediaGallery } from "@/features/viewpoints/media-gallery";
 import { FavoriteButton } from "@/features/viewpoints/favorite-button";
+import { ShareButton } from "@/features/viewpoints/share-button";
 import { ReviewSection } from "@/features/viewpoints/review-section";
 
 function DetailHeader() {
@@ -245,6 +246,10 @@ export function ViewpointDetail({ id }: { id: string }) {
               to {viewpoint.name} (opens in a new tab)
             </span>
           </a>
+          <ShareButton
+            viewpointId={viewpoint.id}
+            viewpointName={viewpoint.name}
+          />
         </div>
       </article>
       <ReviewSection viewpointId={viewpoint.id} />

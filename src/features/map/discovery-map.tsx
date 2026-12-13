@@ -26,10 +26,12 @@ import {
   Crosshair,
   ListFilter,
   LocateFixed,
+  Map as MapIcon,
   MapPin,
   Menu,
   Navigation,
   Pencil,
+  Satellite,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -41,8 +43,14 @@ import {
   getAllViewpoints,
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
-import { BaseMap } from "@/features/map/base-map";
+import {
+  BaseMap,
+  SATELLITE_SOURCE_ID,
+  type Basemap,
+  type MapErrorEvent,
+} from "@/features/map/base-map";
 import { getDirectionsUrl } from "@/features/viewpoints/directions";
+import { ShareButton } from "@/features/viewpoints/share-button";
 import { formatCoordinates } from "@/features/viewpoints/detail-model";
 import {
   categoriesForValues,
@@ -112,6 +120,10 @@ export function DiscoveryMap() {
   const [nearMeOpen, setNearMeOpen] = useState(false);
   const [origin, setOrigin] = useState<Coordinates | null>(null);
   const [radius, setRadius] = useState(RADIUS_DEFAULT_MILES);
+  const [basemap, setBasemap] = useState<Basemap>("street");
+  const [basemapNotice, setBasemapNotice] = useState("");
+  // One fallback per satellite attempt: every failed tile fires its own error.
+  const satelliteFallbackHandledRef = useRef(false);
   const onboardingDismissed = useSyncExternalStore(
     subscribeToOnboarding,
     getOnboardingDismissedSnapshot,
@@ -386,6 +398,25 @@ export function DiscoveryMap() {
     }
   }
 
+  function toggleBasemap() {
+    setBasemapNotice("");
+    if (basemap === "street") satelliteFallbackHandledRef.current = false;
+    setBasemap(basemap === "street" ? "satellite" : "street");
+  }
+
+  function handleMapError(event: MapErrorEvent) {
+    if (event.sourceId !== SATELLITE_SOURCE_ID) {
+      // Keep MapLibre's default logging, which a custom onError replaces.
+      console.error(event.error);
+      return;
+    }
+    if (satelliteFallbackHandledRef.current) return;
+    satelliteFallbackHandledRef.current = true;
+    console.warn("Satellite tiles failed; using street view.", event.error);
+    setBasemap("street");
+    setBasemapNotice("Satellite imagery is unavailable right now");
+  }
+
   function handleMapClick(event: MapLayerMouseEvent) {
     const map = mapRef.current?.getMap();
     if (!map) return;
@@ -601,7 +632,9 @@ export function DiscoveryMap() {
         pitch={initialMapView.pitch}
         zoom={initialMapView.zoom}
         bearing={initialMapView.bearing}
+        basemap={basemap}
         onClick={handleMapClick}
+        onError={handleMapError}
         onContextMenu={(event) => {
           event.originalEvent.preventDefault();
           placeManualPin(event.lngLat.lng, event.lngLat.lat);
@@ -660,7 +693,8 @@ export function DiscoveryMap() {
             layout={{
               "text-field": ["get", "point_count_abbreviated"],
               "text-size": 12,
-              "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+              // OpenFreeMap serves Noto Sans; "Open Sans Bold" returns 404.
+              "text-font": ["Noto Sans Bold"],
             }}
             paint={{
               "text-color": "#fff",
@@ -1063,6 +1097,12 @@ export function DiscoveryMap() {
                   >
                     <Navigation aria-hidden="true" size={16} />
                   </a>
+                  <ShareButton
+                    key={activeSelection.id}
+                    variant="icon"
+                    viewpointId={activeSelection.id}
+                    viewpointName={activeSelection.name}
+                  />
                 </>
               )}
             </div>
@@ -1070,7 +1110,27 @@ export function DiscoveryMap() {
         </section>
       )}
 
+      <p className="basemap-notice" role="status">
+        {basemapNotice}
+      </p>
+
       <div className="map-tools">
+        <button
+          aria-label="Satellite view"
+          aria-pressed={basemap === "satellite"}
+          className="icon-button basemap-toggle"
+          onClick={toggleBasemap}
+          title={
+            basemap === "satellite" ? "Switch to street view" : "Satellite view"
+          }
+          type="button"
+        >
+          {basemap === "satellite" ? (
+            <MapIcon aria-hidden="true" size={17} />
+          ) : (
+            <Satellite aria-hidden="true" size={17} />
+          )}
+        </button>
         {/* The top-bar actions are hidden on phones, so repeat Near Me here. */}
         <button
           aria-expanded={nearMeOpen}
