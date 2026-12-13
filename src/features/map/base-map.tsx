@@ -88,6 +88,7 @@ type BaseMapProps = {
   mapRef?: Ref<MapRef>;
   children?: ReactNode;
   label?: string;
+  description?: string;
   basemap?: Basemap;
   onError?: (event: MapErrorEvent) => void;
   onClick?: (event: MapLayerMouseEvent) => void;
@@ -102,6 +103,7 @@ export function BaseMap({
   mapRef,
   children,
   label = "Interactive map",
+  description,
   basemap = "street",
   onError,
   onClick,
@@ -116,6 +118,9 @@ export function BaseMap({
       onClick={onClick}
       onError={onError}
       onContextMenu={onContextMenu}
+      onLoad={(event) => {
+        if (description) event.target.getCanvas().setAttribute("aria-description", description);
+      }}
       maxPitch={65}
       minZoom={3}
       reuseMaps

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Bookmark, MapPin } from "lucide-react";
-import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
 import {
   fetchSubmittedViewpoints,
   type SubmittedViewpoint,
@@ -75,20 +74,19 @@ export function SavedViews() {
         <p className="eyebrow">Your places</p>
         <h1>Saved views</h1>
         <p>Sign in to keep a personal list of places you like.</p>
-        <Link className="favorite-button" href="/?next=%2Fsaved">
+        <Link className="favorite-button" href="/login?next=%2Fsaved">
           Sign in to continue
         </Link>
       </main>
     );
   }
 
-  const viewpoints = new Map<string, Viewpoint | SubmittedViewpoint>([
-    ...mockViewpoints.map((viewpoint) => [viewpoint.id, viewpoint] as const),
-    ...submitted.map((viewpoint) => [viewpoint.id, viewpoint] as const),
-  ]);
+  const viewpoints = new Map(
+    submitted.map((viewpoint) => [viewpoint.id, viewpoint] as const),
+  );
   const saved = savedIds
     .map((id) => viewpoints.get(id))
-    .filter((item): item is Viewpoint | SubmittedViewpoint => Boolean(item));
+    .filter((item): item is SubmittedViewpoint => Boolean(item));
 
   return (
     <main className="saved-shell">

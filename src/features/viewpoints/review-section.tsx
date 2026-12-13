@@ -227,7 +227,7 @@ export function ReviewSection({ viewpointId }: { viewpointId: string }) {
       ) : auth.status === "signed-out" ? (
         <p className="review-sign-in">
           <Link
-            href={`/?next=${encodeURIComponent(`/viewpoints/${viewpointId}`)}`}
+            href={`/login?next=${encodeURIComponent(`/viewpoints/${viewpointId}`)}`}
           >
             Sign in
           </Link>{" "}
