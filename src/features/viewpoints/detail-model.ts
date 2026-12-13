@@ -49,6 +49,14 @@ export function formatCapturedAt(value: string | undefined): string | undefined 
   }).format(date);
 }
 
+/** Every photo (or the one video) to show for a viewpoint, cover first. */
+export function getViewpointImages(
+  viewpoint: Pick<Viewpoint, "image" | "images">,
+): string[] {
+  const images = viewpoint.images?.length ? viewpoint.images : [viewpoint.image];
+  return images.filter(Boolean);
+}
+
 const SAMPLE_PHOTO_WIDTH = 1600;
 
 export function isVideoMediaUrl(mediaUrl: string): boolean {

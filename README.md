@@ -46,8 +46,9 @@
 1. Install Node.js 20.9 or newer.
 2. Install dependencies: `npm install`
 3. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project’s Connect dialog.
-4. Start the development server: `npm run dev`
-5. Open [http://localhost:3000](http://localhost:3000)
+4. Apply the SQL files in `supabase/migrations/` to the Supabase project, in filename order (Supabase CLI or SQL Editor). The last one, `allow_adding_viewpoint_photos`, needs the `viewpoint_images` table to exist already; none of these files creates it.
+5. Start the development server: `npm run dev`
+6. Open [http://localhost:3000](http://localhost:3000)
 
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
@@ -64,6 +65,32 @@ When a saved viewpoint matches a mock by title and coordinates, the map/list use
 3. Install dependencies if needed, then run `npm run seed:viewpoints`. The script signs in as that user and inserts only through the existing authenticated RLS policies.
 
 Each configured viewpoint has a stable ID and storage path. Existing seeded rows are left unchanged, while missing category links are added; the script never deletes records or replaces uploaded objects. Rerunning the command is safe, including after an interrupted run. After seeding, open the app’s map and list views to verify the public records and photos. To use personal photos, teammates need to supply and authorize the files before running the script.
+## Duplicate viewpoints and extra photos
+
+Publishing is blocked, with a link to the saved viewpoint, when both of these match:
+
+- **Name:** capitals, spaces, punctuation, plurals and one typo in longer names are ignored, so "Baker Wetland" matches "Baker Wetlands". Numbers must match.
+- **Location:** within 500 meters (`SAME_VIEWPOINT_RADIUS_METERS` in `src/features/upload/duplicate-viewpoint.ts`).
+
+Any signed-in user can add photos from a saved viewpoint's page with **Upload more photos**, up to 10 per viewpoint. The built-in sample viewpoints are not stored in Supabase, so they are not checked and cannot take extra photos.
+
+## Basemaps
+
+The map toggle in the map tools (the satellite button, above **Near Me**) switches between two basemaps. The camera (center, zoom, pitch, bearing), the selected viewpoint, clusters, the **Near Me** location marker and any manually placed pin are kept when switching.
+
+- **Street (default):** [OpenFreeMap](https://openfreemap.org) Liberty style, or the style in `NEXT_PUBLIC_MAP_STYLE_URL`. The 3D buildings layer uses this style's `openmaptiles` source, so it is shown only in street view. Map data © OpenStreetMap contributors, shown in the map's attribution control.
+- **Satellite:** EOX [Sentinel-2 cloudless](https://s2maps.eu) 2016 imagery, WMTS layer `s2cloudless_3857` from `https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml`, loaded as 256 px tiles from `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg`. The imagery has about 10 m resolution; past zoom 17 the map enlarges the zoom 17 tiles.
+  - **License:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+  - **Attribution** (shown in the map's attribution control whenever satellite view is on): "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)".
+  - **Why 2016:** EOX's capabilities list the 2016 and 2017 layers under CC BY 4.0, while 2018 and later are CC BY-NC-SA 4.0 (non-commercial, share-alike). CC BY only requires attribution, so it stays usable if the project is ever deployed commercially.
+  - The tiles come from EOX's public tile service. CC BY covers the imagery; heavy production use may also need to respect EOX's service terms.
+- **Fallback:** if satellite tiles fail to load (for example, the EOX host is unreachable), the map returns to street view once and announces "Satellite imagery is unavailable right now". Pressing the toggle again retries.
+- **Fonts:** the satellite style uses the same OpenFreeMap glyphs as Liberty so the cluster counts (Noto Sans Bold) render in both views.
+- There is no Content Security Policy today. If one is added, it must allow images and fetches from `tiles.openfreemap.org` and `tiles.maps.eox.at`.
+
+## Sharing viewpoints
+
+**Share** on the map's selected-place card and on each viewpoint page copies `<current origin>/viewpoints/<id>`. The link is built from the site's own origin and the viewpoint's database id, so it stays valid across deployments and domains. If the browser refuses clipboard access, Share opens the system share sheet when one exists; otherwise it shows the link in a read-only, pre-selected field labelled "Copy this link". Manually placed pins have no viewpoint page until submitted, so they have no Share button.
 
 ## Deploy to Vercel
 
@@ -76,7 +103,7 @@ The app uses Next.js server features (including Proxy and route handlers), so de
    - `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET` — optional; defaults to `viewpoints`.
    - `NEXT_PUBLIC_MAP_STYLE_URL` — optional; defaults to the OpenFreeMap Liberty style.
 3. In Supabase Authentication settings, set the production Site URL to the deployed origin and add `https://<your-domain>/auth/callback` to the allowed redirect URLs. Keep the local callback URL for development. Add preview callback URLs only if you intend to sign in on preview deployments.
-4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts.
+4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts, and that `viewpoint_images` allows public reads and lets signed-in users add photos from their own folder.
 5. Redeploy after setting or changing environment variables, then verify sign-in, email confirmation, map loading, media upload, and public viewpoint browsing.
 
 The Next.js build and hosting can be free within the provider's current quotas, but Supabase Storage/database quotas and OpenFreeMap availability still apply. Vercel or Supabase may pause or limit service when free-tier limits or inactivity rules are reached; check their current terms and avoid uploading private or sensitive media to a public bucket.
