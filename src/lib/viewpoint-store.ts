@@ -137,7 +137,7 @@ export async function fetchSubmittedViewpoints(
     .from("viewpoint_rating_summary")
     .select("viewpoint_id,average_rating,review_count")
     .in("viewpoint_id", rows.map(({ id }) => id));
-  if (ratingsError) throw new Error(`Could not load ratings: ${ratingsError.message}`);
+  if (ratingsError) console.warn(`Could not load ratings: ${ratingsError.message}`);
   const byId = new Map((ratings ?? []).map((rating) => [rating.viewpoint_id, rating]));
   return rows.map((row) => ({
     ...fromRow(row),

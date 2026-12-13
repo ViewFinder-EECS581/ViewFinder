@@ -62,7 +62,7 @@ export function OwnerTools({ viewpoint }: { viewpoint: SubmittedViewpoint }) {
           </label>
           <label className="field">
             <span>Area</span>
-            <Input name="area" defaultValue={viewpoint.area} maxLength={100} required />
+            <Input name="area" defaultValue={viewpoint.area} maxLength={80} required />
           </label>
           <div className="field">
             <span>Description</span>

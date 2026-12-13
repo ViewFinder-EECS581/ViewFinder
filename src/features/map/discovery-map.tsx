@@ -617,6 +617,14 @@ export function DiscoveryMap() {
                 <Bookmark aria-hidden="true" size={16} />
                 <span>Saved</span>
               </Link>
+              <Link className="quiet-button" href="/profile">
+                <span>Profile</span>
+              </Link>
+              {auth.user.app_metadata?.role === "admin" && (
+                <Link className="quiet-button" href="/admin">
+                  <span>Admin</span>
+                </Link>
+              )}
               <button
                 aria-label="Sign out"
                 className="profile-chip"
@@ -921,7 +929,7 @@ export function DiscoveryMap() {
                   ? search.trim() || selectedCategories.length > 0
                     ? `No matching places within ${radius} miles.`
                     : `No places within ${radius} miles.`
-                  : selectedCategories.length > 0
+                  : selectedCategories.length > 0 && !search.trim()
                     ? "No viewpoints match the selected categories."
                     : "No places match that search."}
               </p>

@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateViewpointInput } from "@/lib/validation/viewpoint";
 import { isCategoryValue } from "@/lib/categories";
 import { getMediaPaths } from "@/features/upload/media-paths";
+import { AREA_MAX_LENGTH } from "@/lib/validation/viewpoint";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -42,7 +43,7 @@ export async function PATCH(request: Request, { params }: Context) {
   }
   const area = typeof body?.area === "string" ? body.area.trim() : "";
   const categories = body?.categories;
-  if (!area || area.length > 100 || !Array.isArray(categories) || !categories.every(isCategoryValue)) {
+  if (!area || area.length > AREA_MAX_LENGTH || !Array.isArray(categories) || !categories.every(isCategoryValue)) {
     return Response.json({ error: "Add an area and choose valid categories." }, { status: 400 });
   }
 
@@ -74,18 +75,28 @@ export async function DELETE(_request: Request, { params }: Context) {
   const { id } = await params;
   const loaded = await loadViewpoint(id);
   if (loaded.error) return loaded.error;
-  const { supabase, viewpoint } = loaded;
+  const { supabase, user, viewpoint } = loaded;
+  if (viewpoint.user_id !== user.id && user.app_metadata?.role !== "admin") {
+    return Response.json({ error: "You can't delete this viewpoint." }, { status: 403 });
+  }
 
-  const { data: images } = await supabase.from("viewpoint_images").select("media_path").eq("viewpoint_id", id);
+  const { data: images } = await supabase
+    .from("viewpoint_images")
+    .select("media_path, user_id")
+    .eq("viewpoint_id", id);
+  const owned = [
+    { media_path: viewpoint.media_path, user_id: viewpoint.user_id },
+    ...(images ?? []),
+  ].filter(({ media_path, user_id }) => media_path?.split("/")[0] === user_id);
+  const paths = [...new Set(owned.flatMap(({ media_path }) => getMediaPaths(media_path)))];
+  const { error: storageError } = await supabase.storage
+    .from(process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints")
+    .remove(paths);
+  if (storageError) console.error("Could not remove viewpoint media:", storageError.message);
+
   const { data: deleted, error } = await supabase.from("viewpoints").delete().eq("id", id).select("id");
   if (error) return Response.json({ error: "The viewpoint could not be deleted." }, { status: 503 });
   if (!deleted?.length) return Response.json({ error: "You can't delete this viewpoint." }, { status: 403 });
-
-  const paths = [viewpoint.media_path, ...(images ?? []).map(({ media_path }) => media_path)].flatMap(getMediaPaths);
-  const { error: storageError } = await supabase.storage
-    .from(process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints")
-    .remove([...new Set(paths)]);
-  if (storageError) console.error("Could not remove viewpoint media:", storageError.message);
 
   return new Response(null, { status: 204 });
 }
