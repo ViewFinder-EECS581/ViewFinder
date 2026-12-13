@@ -68,7 +68,7 @@ export function SavedViews() {
   if (auth.status !== "signed-in") {
     return (
       <main className="saved-shell">
-        <Link className="upload-back" href="/map">
+        <Link className="upload-back" href="/">
           <ArrowLeft size={16} aria-hidden="true" /> Back to map
         </Link>
         <p className="eyebrow">Your places</p>
@@ -91,13 +91,13 @@ export function SavedViews() {
   return (
     <main className="saved-shell">
       <header className="detail-header">
-        <Link className="wordmark" href="/map" aria-label="ViewFinder map">
+        <Link className="wordmark" href="/" aria-label="ViewFinder map">
           <span className="brand-mark" aria-hidden="true">
             <MapPin size={14} strokeWidth={1.7} />
           </span>
           <span>viewfinder</span>
         </Link>
-        <Link className="upload-back" href="/map">
+        <Link className="upload-back" href="/">
           <ArrowLeft size={16} aria-hidden="true" /> Back to map
         </Link>
       </header>
@@ -114,7 +114,7 @@ export function SavedViews() {
           <Bookmark size={22} aria-hidden="true" />
           <h2>No saved places yet</h2>
           <p>Explore the map and save viewpoints you want to come back to.</p>
-          <Link className="favorite-button" href="/map">
+          <Link className="favorite-button" href="/">
             Explore the map
           </Link>
         </div>

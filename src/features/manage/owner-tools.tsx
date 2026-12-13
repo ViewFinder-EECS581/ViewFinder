@@ -40,7 +40,7 @@ export function OwnerTools({ viewpoint }: { viewpoint: SubmittedViewpoint }) {
 
   async function remove() {
     if (window.confirm(`Delete "${viewpoint.name}" and all of its photos? This can't be undone.`) && (await send("DELETE"))) {
-      router.push("/map");
+      router.push("/");
     }
   }
 

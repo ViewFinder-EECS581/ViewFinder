@@ -1,5 +1,7 @@
 # ViewFinder
 
+Live app: https://view-finder-jet.vercel.app (no sign-in needed to browse the map).
+
 # ViewFinder tech stack
 
 ## Settled
@@ -104,16 +106,16 @@ The map toggle in the map tools (the satellite button, above **Near Me**) switch
 
 ## Deploy to Vercel
 
-The app uses Next.js server features (including Proxy and route handlers), so deploy it as a Next.js project rather than a static export. Vercel detects the framework and uses the existing `npm run build` script. The upload form sends media directly from the browser to Supabase Storage, avoiding serverless request-size limits; the authenticated user's folder policy still controls writes.
+The app uses Next.js server features (including Proxy and route handlers), so deploy it as a Next.js project rather than a static export. Vercel detects the framework and uses the existing `npm run build` script. Media is uploaded through `/api/upload`, which validates, strips metadata from and optimizes photos before storing them; publishing re-checks every stored file.
 
-1. Import the Git repository into a Vercel project. The free Hobby plan may suit a personal, non-commercial student project; check Vercel's current plan terms, team/repository eligibility, and usage limits.
+1. Import the Git repository into a Vercel project. Production deploys automatically on every push to `main`. The free Hobby plan may suit a personal, non-commercial student project; check Vercel's current plan terms, team/repository eligibility, and usage limits.
 2. Add these environment variables in the Vercel project for the Production environment (and Preview too, if you want preview deployments to use Supabase):
    - `NEXT_PUBLIC_SUPABASE_URL` — the Supabase project URL.
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — the project's publishable key. Do not use a secret/service-role key here.
    - `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET` — optional; defaults to `viewpoints`.
    - `NEXT_PUBLIC_MAP_STYLE_URL` — optional; defaults to the OpenFreeMap Liberty style.
 3. In Supabase Authentication settings, set the production Site URL to the deployed origin and add `https://<your-domain>/auth/callback` to the allowed redirect URLs. Keep the local callback URL for development. Add preview callback URLs only if you intend to sign in on preview deployments.
-4. Confirm the `viewpoints` bucket is public and that its authenticated insert policy permits users to write only into their own user-ID folder. Confirm the `viewpoints` table RLS policies allow public reads and owner-only inserts, and that `viewpoint_images` allows public reads and lets signed-in users add photos from their own folder.
+4. Apply every file in `supabase/migrations/` in filename order (see the Database section) and confirm the `viewpoints` bucket is public.
 5. Redeploy after setting or changing environment variables, then verify sign-in, email confirmation, map loading, media upload, and public viewpoint browsing.
 
 The Next.js build and hosting can be free within the provider's current quotas, but Supabase Storage/database quotas and OpenFreeMap availability still apply. Vercel or Supabase may pause or limit service when free-tier limits or inactivity rules are reached; check their current terms and avoid uploading private or sensitive media to a public bucket.

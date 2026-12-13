@@ -1,4 +1,4 @@
-import { mockViewpoints, type Viewpoint } from "./mock-viewpoints";
+import type { Viewpoint } from "./mock-viewpoints";
 import {
   richTextText,
   sanitizeRichTextJson,
@@ -165,6 +165,3 @@ export async function fetchSubmittedViewpoint(
   return fromRow(await attachImages(row));
 }
 
-export function getMockViewpoint(id: string): Viewpoint | undefined {
-  return mockViewpoints.find((viewpoint) => viewpoint.id === id);
-}

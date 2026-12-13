@@ -675,13 +675,13 @@ export function UploadForm() {
   return (
     <main className="upload-shell">
       <header className="upload-header">
-        <Link className="wordmark" href="/map" aria-label="ViewFinder map">
+        <Link className="wordmark" href="/" aria-label="ViewFinder map">
           <span className="brand-mark" aria-hidden="true">
             <MapPin size={14} strokeWidth={1.7} />
           </span>
           <span>viewfinder</span>
         </Link>
-        <Link className="upload-back" href="/map">
+        <Link className="upload-back" href="/">
           <ArrowLeft size={16} aria-hidden="true" /> Back to map
         </Link>
       </header>

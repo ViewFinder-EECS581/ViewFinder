@@ -95,7 +95,7 @@ export function AddPhotosForm({ id }: { id: string }) {
   return (
     <main className="upload-shell">
       <header className="upload-header">
-        <Link className="wordmark" href="/map" aria-label="ViewFinder map">
+        <Link className="wordmark" href="/" aria-label="ViewFinder map">
           <span>viewfinder</span>
         </Link>
         <Link className="upload-back" href={detailUrl}>

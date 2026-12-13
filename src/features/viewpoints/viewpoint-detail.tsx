@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import {
   fetchSubmittedViewpoint,
-  getMockViewpoint,
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
 import type { Viewpoint } from "@/lib/mock-viewpoints";
@@ -53,13 +52,13 @@ async function deletePhoto(viewpointId: string, imageId: string) {
 function DetailHeader() {
   return (
     <header className="detail-header">
-      <Link className="wordmark" href="/map" aria-label="ViewFinder map">
+      <Link className="wordmark" href="/" aria-label="ViewFinder map">
         <span className="brand-mark" aria-hidden="true">
           <MapPin size={14} strokeWidth={1.7} />
         </span>
         <span>viewfinder</span>
       </Link>
-      <Link className="upload-back" href="/map">
+      <Link className="upload-back" href="/">
         <ArrowLeft size={16} aria-hidden="true" /> Back to map
       </Link>
     </header>
@@ -94,7 +93,7 @@ function DetailNotFound() {
       <p className="eyebrow">Nothing here</p>
       <h1>We couldn&apos;t find that viewpoint.</h1>
       <p>It may have moved, or the link may be incomplete.</p>
-      <Link className="detail-back-link" href="/map">
+      <Link className="detail-back-link" href="/">
         Back to the map
       </Link>
     </main>
@@ -108,19 +107,10 @@ export function ViewpointDetail({ id }: { id: string }) {
     status: "loading" | "done" | "error";
     viewpoint: Viewpoint | SubmittedViewpoint | null;
     error?: string;
-  }>(() => {
-    const mock = getMockViewpoint(normalizedId);
-    return {
-      id: normalizedId,
-      status: mock ? "done" : "loading",
-      viewpoint: mock ?? null,
-    };
-  });
-  const mockViewpoint = getMockViewpoint(normalizedId);
+  }>({ id: normalizedId, status: "loading", viewpoint: null });
 
   useEffect(() => {
     let active = true;
-    if (mockViewpoint) return;
     fetchSubmittedViewpoint(normalizedId)
       .then((submitted) => {
         if (active) {
@@ -148,13 +138,11 @@ export function ViewpointDetail({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [mockViewpoint, normalizedId]);
+  }, [normalizedId]);
 
   const lookupMatchesId = lookup.id === normalizedId;
-  const viewpoint =
-    mockViewpoint ?? (lookupMatchesId ? lookup.viewpoint : null);
-  const loading =
-    !mockViewpoint && (!lookupMatchesId || lookup.status === "loading");
+  const viewpoint = lookupMatchesId ? lookup.viewpoint : null;
+  const loading = !lookupMatchesId || lookup.status === "loading";
   const loadError =
     lookupMatchesId && lookup.status === "error" ? lookup.error : "";
   const submitted = viewpoint && "userId" in viewpoint ? (viewpoint as SubmittedViewpoint) : undefined;
@@ -189,7 +177,7 @@ export function ViewpointDetail({ id }: { id: string }) {
       <main className="detail-shell detail-not-found">
         <p className="eyebrow">Couldn&apos;t load this place</p>
         <h1>{loadError}</h1>
-        <Link className="detail-back-link" href="/map">
+        <Link className="detail-back-link" href="/">
           Back to the map
         </Link>
       </main>
@@ -275,7 +263,7 @@ export function ViewpointDetail({ id }: { id: string }) {
           ) : (
             <p className="detail-description">{viewpoint.note}</p>
           )}
-          {!mockViewpoint && (
+          {submitted && (
             <p>
               <Link
                 className="directions-link"
