@@ -18,7 +18,10 @@ import {
   Square,
   Video,
 } from "lucide-react";
+import { Marker, type MapRef } from "react-map-gl/maplibre";
 import { Button } from "@/components/ui/button";
+import { BaseMap } from "@/features/map/base-map";
+import { geolocationErrorMessage, parseCoordinates } from "@/features/map/near-me";
 import { Input } from "@/components/ui/input";
 import { useAuthSession } from "@/lib/auth-session";
 import { categoryGroups, type CategoryValue } from "@/lib/categories";
@@ -42,6 +45,7 @@ import {
   sanitizeRichTextJson,
 } from "@/features/viewpoints/rich-text";
 import {
+  AREA_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   validateViewpointInput,
   type ValidViewpointInput,
@@ -104,6 +108,7 @@ const FIELD_FOCUS_TARGETS: [FormField, string][] = [
   ["media", "#viewpoint-media"],
   ["latitude", "[name='latitude']"],
   ["longitude", "[name='longitude']"],
+  ["area", "[name='area']"],
 ];
 
 type ServerCheck =
@@ -183,6 +188,10 @@ export function UploadForm() {
   const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  const mapRef = useRef<MapRef>(null);
+  const pin = parseCoordinates(latitude, longitude);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [capturedAt, setCapturedAt] = useState("");
   const [metadataNote, setMetadataNote] = useState("");
   // Whether the current field values came from the photo (not typed by the
@@ -213,7 +222,7 @@ export function UploadForm() {
 
   useEffect(() => {
     if (auth.status === "signed-out") {
-      router.replace("/?next=/upload");
+      router.replace("/login?next=/upload");
     }
   }, [auth.status, router]);
 
@@ -280,8 +289,7 @@ export function UploadForm() {
     const hasLocation = lat !== undefined && lng !== undefined;
 
     if (hasLocation) {
-      setLatitude(String(Number(lat.toFixed(6))));
-      setLongitude(String(Number(lng.toFixed(6))));
+      placePin(lat, lng, true);
       locationFromPhoto.current = true;
     } else if (locationFromPhoto.current) {
       // The previous photo filled these in; this one has nothing to offer.
@@ -303,7 +311,51 @@ export function UploadForm() {
     setMetadataNote(
       hasLocation
         ? "Location filled in from the photo's GPS data. Adjust it if it isn't right."
-        : "This photo has no GPS location. Enter where it was taken below.",
+        : "No GPS data found in photo; please place a pin on the map",
+    );
+  }
+
+  function placePin(lat: number, lng: number, recenter = false) {
+    locationFromPhoto.current = false;
+    setMetadataNote("");
+    clearFieldError("latitude");
+    clearFieldError("longitude");
+    setLatitude(lat.toFixed(5));
+    setLongitude(lng.toFixed(5));
+    if (recenter) mapRef.current?.jumpTo({ center: [lng, lat] });
+  }
+
+  function changeCoordinate(field: "latitude" | "longitude", value: string) {
+    const next = { latitude, longitude, [field]: value };
+    locationFromPhoto.current = false;
+    setMetadataNote("");
+    (field === "latitude" ? setLatitude : setLongitude)(value);
+    const check = validateViewpointInput(next);
+    const message = value && !check.ok ? check.fieldErrors[field] : undefined;
+    setFieldErrors((current) => ({ ...current, [field]: message }));
+    const parsed = parseCoordinates(next.latitude, next.longitude);
+    if (parsed.ok) {
+      mapRef.current?.jumpTo({ center: [parsed.value.longitude, parsed.value.latitude] });
+    }
+  }
+
+  function centerOnMyLocation() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError("This browser can't share your location. Place a pin or enter coordinates.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        placePin(coords.latitude, coords.longitude, true);
+      },
+      (failure) => {
+        setLocating(false);
+        setLocationError(geolocationErrorMessage(failure.code));
+      },
+      { timeout: 10_000, maximumAge: 60_000 },
     );
   }
 
@@ -317,7 +369,7 @@ export function UploadForm() {
       setCapturedAt("");
       timeFromPhoto.current = false;
     }
-    setMetadataNote("Videos do not include location data. Enter the location below.");
+    setMetadataNote("Location isn't read from videos. Place a pin on the map or enter the location below.");
   }
 
   // Photos are added to the selection; a video replaces it.
@@ -539,6 +591,7 @@ export function UploadForm() {
 
     const input = {
       title: String(new FormData(form).get("title") ?? ""),
+      area: String(new FormData(form).get("area") ?? ""),
       description,
       latitude,
       longitude,
@@ -566,7 +619,7 @@ export function UploadForm() {
         return;
       }
       // Save what the server approved, not the client's own copy.
-      const { title, description: descriptionJson } = serverCheck.value;
+      const { title, area, description: descriptionJson } = serverCheck.value;
       const { latitude, longitude } = serverCheck.value;
 
       const paths = await uploadAll(media.map(({ file }) => file));
@@ -576,6 +629,7 @@ export function UploadForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
+          area,
           description: descriptionJson,
           latitude,
           longitude,
@@ -786,6 +840,7 @@ export function UploadForm() {
               </button>
               <p className="upload-hint">
                 In-app videos are silent and stop automatically after 10 seconds.
+                Videos keep their location data.
               </p>
             </div>
             {/* Not inside a <label>, and media errors appear after an async
@@ -797,6 +852,43 @@ export function UploadForm() {
 
           <fieldset className="location-fields">
             <legend><MapPin size={15} aria-hidden="true" /> Location</legend>
+            <div className="location-picker">
+              <BaseMap
+                center={pin.ok ? pin.value : { latitude: 38.9717, longitude: -95.2353 }}
+                zoom={12}
+                pitch={0}
+                bearing={0}
+                mapRef={mapRef}
+                label="Map for choosing the viewpoint location. Click or tap to place the pin."
+                onClick={(event) => placePin(event.lngLat.lat, event.lngLat.lng)}
+              >
+                {pin.ok && (
+                  <Marker
+                    anchor="bottom"
+                    draggable
+                    latitude={pin.value.latitude}
+                    longitude={pin.value.longitude}
+                    onDrag={(event) => placePin(event.lngLat.lat, event.lngLat.lng)}
+                  >
+                    <span aria-label="Selected location" className="map-marker" role="img">
+                      <MapPin aria-hidden="true" size={18} />
+                    </span>
+                  </Marker>
+                )}
+              </BaseMap>
+            </div>
+            <div className="record-controls location-picker-controls">
+              <button
+                className="record-button"
+                disabled={locating}
+                onClick={centerOnMyLocation}
+                type="button"
+              >
+                <MapPin size={16} aria-hidden="true" />
+                <span>{locating ? "Finding your location…" : "Center on my current location"}</span>
+              </button>
+              {locationError && <p className="form-error" role="alert">{locationError}</p>}
+            </div>
             <label className="field">
               <span>Latitude</span>
               <Input
@@ -809,12 +901,7 @@ export function UploadForm() {
                 value={latitude}
                 aria-invalid={fieldErrors.latitude ? true : undefined}
                 aria-describedby={fieldErrors.latitude ? "latitude-error" : undefined}
-                onChange={(event) => {
-                  locationFromPhoto.current = false;
-                  setMetadataNote("");
-                  clearFieldError("latitude");
-                  setLatitude(event.target.value);
-                }}
+                onChange={(event) => changeCoordinate("latitude", event.target.value)}
               />
               <FieldError id="latitude-error" message={fieldErrors.latitude} />
             </label>
@@ -830,12 +917,7 @@ export function UploadForm() {
                 value={longitude}
                 aria-invalid={fieldErrors.longitude ? true : undefined}
                 aria-describedby={fieldErrors.longitude ? "longitude-error" : undefined}
-                onChange={(event) => {
-                  locationFromPhoto.current = false;
-                  setMetadataNote("");
-                  clearFieldError("longitude");
-                  setLongitude(event.target.value);
-                }}
+                onChange={(event) => changeCoordinate("longitude", event.target.value)}
               />
               <FieldError id="longitude-error" message={fieldErrors.longitude} />
             </label>
@@ -843,6 +925,19 @@ export function UploadForm() {
               <p className="upload-hint" role="status">{metadataNote}</p>
             )}
           </fieldset>
+
+          <label className="field">
+            <span>Neighborhood or city (optional)</span>
+            <Input
+              name="area"
+              placeholder="Lawrence, KS"
+              maxLength={AREA_MAX_LENGTH}
+              aria-invalid={fieldErrors.area ? true : undefined}
+              aria-describedby={fieldErrors.area ? "area-error" : undefined}
+              onChange={() => clearFieldError("area")}
+            />
+            <FieldError id="area-error" message={fieldErrors.area} />
+          </label>
 
           <label className="field">
             <span>Date and time {mediaKind === "video" ? "recorded" : "taken"} (optional)</span>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AREA_MAX_LENGTH,
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   validateViewpointInput,
@@ -95,6 +96,16 @@ describe("viewpoint coordinates", () => {
   it("returns parsed numbers for valid input", () => {
     const result = validateViewpointInput(valid);
     expect(result.ok && result.value).toMatchObject({ latitude: 38.9717, longitude: -95.2353 });
+  });
+});
+
+describe("viewpoint area", () => {
+  it("is optional, trimmed, and limited in length", () => {
+    const result = validateViewpointInput({ ...valid, area: "  Lawrence  " });
+    expect(result.ok && result.value.area).toBe("Lawrence");
+    expect(errorsFor({}).area).toBeUndefined();
+    expect(errorsFor({ area: "a".repeat(AREA_MAX_LENGTH) }).area).toBeUndefined();
+    expect(errorsFor({ area: "a".repeat(AREA_MAX_LENGTH + 1) }).area).toBeDefined();
   });
 });
 
