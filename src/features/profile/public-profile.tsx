@@ -13,6 +13,7 @@ import {
   type PublicProfile,
 } from "@/features/profile/profile-model";
 import { getDetailImageUrl, isVideoMediaUrl } from "@/features/viewpoints/detail-model";
+import { ViewpointThumbnail } from "@/features/viewpoints/viewpoint-thumbnail";
 
 function ProfileHeader() {
   return (
@@ -153,10 +154,9 @@ export function PublicProfile({ slug }: { slug: string }) {
                       {isVideo ? (
                         <video src={getDetailImageUrl(viewpoint.image)} muted preload="metadata" />
                       ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <ViewpointThumbnail
                           alt={`Photo of ${viewpoint.name}`}
-                          src={getDetailImageUrl(viewpoint.image)}
+                          src={viewpoint.image}
                         />
                       )}
                     </div>

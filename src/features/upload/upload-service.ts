@@ -188,7 +188,7 @@ export function parseMediaReferences(
     return null;
   }
   const extensions = references.length > 1 ? "png|jpg|webp" : "png|jpg|webp|mp4|webm";
-  const fileName = new RegExp(`^[0-9a-f-]{36}\\.(${extensions})$`, "i");
+  const fileName = new RegExp(`^[0-9a-f-]{36}(\\.(${extensions})|-full\\.webp)$`, "i");
   const parsed: MediaReference[] = [];
   for (const reference of references) {
     const { mediaPath, photoName } = (reference ?? {}) as Record<string, unknown>;

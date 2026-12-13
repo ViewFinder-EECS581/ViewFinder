@@ -7,6 +7,7 @@ import {
   DUPLICATE_MESSAGE,
   findExistingViewpoint,
 } from "@/features/upload/find-existing-viewpoint";
+import { getMediaPaths } from "@/features/upload/media-paths";
 
 const VIEWPOINT_COLUMNS =
   "id, title, area, latitude, longitude, description, description_text, image_url, media_path, photo_name, creator, captured_at, created_at";
@@ -26,17 +27,29 @@ type StoredViewpoint = {
   captured_at: string | null;
 };
 
+function getStorageBucket() {
+  return (
+    process.env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET ??
+    process.env.SUPABASE_STORAGE_BUCKET ??
+    "viewpoints"
+  );
+}
+
 function toViewpoint(
   record: StoredViewpoint,
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
 ) {
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const bucket = getStorageBucket();
+
   const image =
     record.image_url?.startsWith("http")
       ? record.image_url
       : record.media_path
-        ? supabase.storage.from(bucket).getPublicUrl(record.media_path).data.publicUrl
+        ? supabase.storage
+            .from(bucket)
+            .getPublicUrl(record.media_path).data.publicUrl
         : "";
+
   return {
     id: record.id,
     name: record.title,
@@ -71,15 +84,20 @@ export async function GET(request: Request) {
   try {
     const supabase = await createSupabaseServerClient();
     const id = new URL(request.url).searchParams.get("id");
+
     if (id) {
       const { data, error } = await supabase
         .from("viewpoints")
         .select(VIEWPOINT_COLUMNS)
         .eq("id", id)
         .maybeSingle();
+
       if (error) throw error;
+
       return Response.json({
-        viewpoint: data ? toViewpoint(data as StoredViewpoint, supabase) : null,
+        viewpoint: data
+          ? toViewpoint(data as StoredViewpoint, supabase)
+          : null,
       });
     }
 
@@ -88,7 +106,9 @@ export async function GET(request: Request) {
       .select(VIEWPOINT_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(100);
+
     if (error) throw error;
+
     return Response.json({
       viewpoints: (data ?? []).map((record) =>
         toViewpoint(record as StoredViewpoint, supabase),
@@ -99,8 +119,12 @@ export async function GET(request: Request) {
       "Could not load Supabase viewpoints:",
       error instanceof Error ? error.message : error,
     );
+
     return Response.json(
-      { error: "Could not load shared viewpoints. Check the Supabase database setup." },
+      {
+        error:
+          "Could not load shared viewpoints. Check the Supabase database setup.",
+      },
       { status: 503 },
     );
   }
@@ -115,10 +139,12 @@ export async function POST(request: Request) {
   }
 
   let supabase;
+
   try {
     supabase = await createSupabaseServerClient();
   } catch (error) {
     console.error("Could not create the Supabase client:", error);
+
     return Response.json(
       { error: "Supabase is not available right now." },
       { status: 503 },
@@ -129,6 +155,7 @@ export async function POST(request: Request) {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
+
   if (authError || !user) {
     return Response.json(
       { error: "Sign in before saving a viewpoint." },
@@ -137,11 +164,18 @@ export async function POST(request: Request) {
   }
 
   let body: Record<string, unknown>;
+
   try {
     const parsed: unknown = await request.json();
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
       throw new Error("The request must be a JSON object.");
     }
+
     body = parsed as Record<string, unknown>;
   } catch {
     return Response.json(
@@ -151,9 +185,13 @@ export async function POST(request: Request) {
   }
 
   const validation = validateViewpointInput(body);
+
   if (!validation.ok) {
     return Response.json(
-      { error: "Fix the highlighted fields.", fieldErrors: validation.fieldErrors },
+      {
+        error: "Fix the highlighted fields.",
+        fieldErrors: validation.fieldErrors,
+      },
       { status: 422 },
     );
   }
@@ -173,42 +211,69 @@ export async function POST(request: Request) {
     );
   }
   const [{ mediaPath, photoName }] = media;
-  const mediaPaths = media.map((item) => item.mediaPath);
+  const mediaPaths = media.flatMap((item) => getMediaPaths(item.mediaPath));
 
   const capturedAt =
     typeof body.capturedAt === "string" &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(body.capturedAt)
       ? body.capturedAt
       : null;
+
   const requestedCategories = body.categories ?? [];
+
   if (
     !Array.isArray(requestedCategories) ||
     requestedCategories.length > 17 ||
     !requestedCategories.every(isCategoryValue) ||
     new Set(requestedCategories).size !== requestedCategories.length
   ) {
-    return Response.json({ error: "Choose valid categories." }, { status: 400 });
+    return Response.json(
+      { error: "Choose valid categories." },
+      { status: 400 },
+    );
   }
+
   const displayName = user.user_metadata?.display_name;
+
   const creator =
     typeof displayName === "string" && displayName.trim()
       ? displayName.trim().slice(0, 100)
       : null;
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const bucket = getStorageBucket();
+  const storage = supabase.storage.from(bucket);
+
+  // Optimized photos need both their full-size and thumbnail objects.
+  try {
+    const results = await Promise.all(
+      mediaPaths.map((path) => storage.exists(path)),
+    );
+    if (results.some((result) => result.error || !result.data)) {
+      return Response.json(
+        { error: "The uploaded media could not be verified. Please upload it again." },
+        { status: 422 },
+      );
+    }
+  } catch {
+    console.error("Could not verify viewpoint media.");
+    return Response.json(
+      { error: "Could not verify the uploaded media. Please try again." },
+      { status: 503 },
+    );
+  }
 
   let duplicate;
   try {
     duplicate = await findExistingViewpoint(supabase, validation.value);
   } catch (lookupError) {
     console.error("Could not check for a duplicate viewpoint:", lookupError);
-    await supabase.storage.from(bucket).remove(mediaPaths);
+    await storage.remove(mediaPaths);
     return Response.json(
       { error: "The viewpoint could not be saved. Try again." },
       { status: 503 },
     );
   }
   if (duplicate) {
-    await supabase.storage.from(bucket).remove(mediaPaths);
+    await storage.remove(mediaPaths);
     return Response.json({ error: DUPLICATE_MESSAGE, duplicate }, { status: 409 });
   }
 
@@ -224,7 +289,7 @@ export async function POST(request: Request) {
       description: validation.value.description,
       description_text: validation.value.descriptionText,
       media_path: mediaPath,
-      image_url: supabase.storage.from(bucket).getPublicUrl(mediaPath).data.publicUrl,
+      image_url: storage.getPublicUrl(mediaPath).data.publicUrl,
       photo_name: photoName,
       creator,
       captured_at: capturedAt,
@@ -234,12 +299,14 @@ export async function POST(request: Request) {
 
   if (error) {
     console.error("Could not save Supabase viewpoint:", error.message);
-    const { error: cleanupError } = await supabase.storage
-      .from(bucket)
-      .remove(mediaPaths);
+    const { error: cleanupError } = await storage.remove(mediaPaths);
     if (cleanupError) {
-      console.error("Could not clean up uploaded viewpoint media:", cleanupError.message);
+      console.error(
+        "Could not clean up uploaded viewpoint media:",
+        cleanupError.message,
+      );
     }
+
     return Response.json(
       {
         error: cleanupError
@@ -251,13 +318,32 @@ export async function POST(request: Request) {
   }
 
   if (requestedCategories.length > 0) {
-    const { error: categoryError } = await supabase.from("viewpoint_categories").insert(
-      requestedCategories.map((category_value) => ({ viewpoint_id: data.id, category_value })),
-    );
+    const { error: categoryError } = await supabase
+      .from("viewpoint_categories")
+      .insert(
+        requestedCategories.map((category_value) => ({
+          viewpoint_id: data.id,
+          category_value,
+        })),
+      );
+
     if (categoryError) {
       console.error("Could not save viewpoint categories:", categoryError.message);
-      await supabase.from("viewpoints").delete().eq("id", data.id);
-      const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
+      const { error: rollbackError } = await supabase
+        .from("viewpoints")
+        .delete()
+        .eq("id", data.id);
+      if (rollbackError) {
+        console.error("Could not roll back viewpoint:", rollbackError.message);
+        return Response.json(
+          {
+            error:
+              "The viewpoint categories could not be saved, and the viewpoint could not be rolled back.",
+          },
+          { status: 503 },
+        );
+      }
+      const { error: cleanupError } = await storage.remove(mediaPaths);
       return Response.json(
         {
           error: cleanupError
@@ -273,7 +359,7 @@ export async function POST(request: Request) {
     const { error: imagesError } = await supabase.from("viewpoint_images").insert(
       media.map((item, position) => ({
         viewpoint_id: data.id,
-        image_url: supabase.storage.from(bucket).getPublicUrl(item.mediaPath).data.publicUrl,
+        image_url: storage.getPublicUrl(item.mediaPath).data.publicUrl,
         media_path: item.mediaPath,
         photo_name: item.photoName,
         position,
@@ -282,7 +368,7 @@ export async function POST(request: Request) {
     if (imagesError) {
       console.error("Could not save viewpoint photos:", imagesError.message);
       await supabase.from("viewpoints").delete().eq("id", data.id);
-      const { error: cleanupError } = await supabase.storage.from(bucket).remove(mediaPaths);
+      const { error: cleanupError } = await storage.remove(mediaPaths);
       return Response.json(
         {
           error: cleanupError
@@ -295,7 +381,12 @@ export async function POST(request: Request) {
   }
 
   return Response.json(
-    { viewpoint: { ...toViewpoint(data as StoredViewpoint, supabase), categories: requestedCategories } },
+    {
+      viewpoint: {
+        ...toViewpoint(data as StoredViewpoint, supabase),
+        categories: requestedCategories,
+      },
+    },
     { status: 201 },
   );
 }

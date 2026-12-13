@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PHOTOS_PER_VIEWPOINT, parseMediaReferences } from "@/features/upload/upload-service";
+import { getMediaPaths } from "@/features/upload/media-paths";
 
 // Adds already-uploaded photos to an existing viewpoint.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   async function fail(error: string, status: number) {
     const { error: cleanupError } = await supabase.storage
       .from(bucket)
-      .remove(photos!.map(({ mediaPath }) => mediaPath));
+      .remove(photos!.flatMap(({ mediaPath }) => getMediaPaths(mediaPath)));
     if (cleanupError) console.error("Could not clean up uploaded photos:", cleanupError.message);
     return Response.json({ error }, { status });
   }
