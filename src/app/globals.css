@@ -2765,8 +2765,73 @@ a {
 .favorite-control {
   display: grid;
   justify-items: start;
-  gap: 5px;
+  gap: 10px;
   margin-top: 18px;
+}
+.saved-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saved-place-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.place-collection-list {
+  display: grid;
+  min-width: min(100%, 300px);
+  gap: 9px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e7df;
+  border-radius: 5px;
+  background: #fff;
+}
+.place-collection-list legend,
+.new-place-collection > label {
+  color: #596158;
+  font-size: 12px;
+  font-weight: 650;
+}
+.place-collection-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.place-collection-list input {
+  accent-color: var(--green-dark);
+}
+.new-place-collection {
+  display: grid;
+  width: min(100%, 380px);
+  gap: 7px;
+}
+.new-place-collection > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.new-place-collection input,
+.saved-create-list input,
+.saved-collection-tab input {
+  min-width: 0;
+  min-height: 38px;
+  flex: 1;
+  padding: 0 10px;
+  border: 1px solid #d9dfd5;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.new-place-collection input:focus,
+.saved-create-list input:focus,
+.saved-collection-tab input:focus {
+  border-color: var(--green);
+  outline: 2px solid rgb(89 120 91 / 15%);
 }
 .review-section {
   width: min(1100px, calc(100% - 40px));
@@ -2821,6 +2886,10 @@ a {
 .favorite-button:hover:not(:disabled) {
   background: #f3f6f1;
 }
+.favorite-button.saved-place-visited {
+  border-color: #b7c8b3;
+  background: #e7ece4;
+}
 .favorite-button:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
@@ -2854,12 +2923,113 @@ a {
   color: var(--muted);
   font-size: 14px;
 }
+.saved-list-manager {
+  display: grid;
+  gap: 16px;
+  margin: 28px 0;
+}
+.saved-list-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.saved-list-tabs > button,
+.saved-collection-tab > button:first-of-type {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #d9dfd5;
+  border-radius: 999px;
+  background: #fff;
+  color: #596158;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.saved-list-tabs > button.selected,
+.saved-collection-tab > button.selected {
+  border-color: var(--green-dark);
+  background: #e7ece4;
+  color: var(--green-dark);
+}
+.saved-list-tabs > button span,
+.saved-collection-tab > button:first-of-type span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.saved-collection-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.saved-collection-tab form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.saved-collection-tab form > button {
+  padding: 0 8px;
+  border: 1px solid #d9dfd5;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--green-dark);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.saved-list-icon-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  place-items: center;
+}
+.saved-list-icon-button:hover {
+  background: #e7ece4;
+  color: var(--green-dark);
+}
+.saved-list-tabs button:focus-visible,
+.saved-list-icon-button:focus-visible,
+.saved-remove-button:focus-visible,
+.saved-collection-tab form button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.saved-create-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.saved-create-list label {
+  color: #596158;
+  font-size: 12px;
+  font-weight: 650;
+}
+.saved-create-list input {
+  max-width: 300px;
+}
+.saved-active-title {
+  margin: 0 0 16px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-weight: 400;
+}
 .saved-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
 }
 .saved-card {
+  display: grid;
   overflow: hidden;
   border: 1px solid #e2e7df;
   border-radius: 6px;
@@ -2869,6 +3039,10 @@ a {
   transition:
     transform 0.16s ease,
     box-shadow 0.16s ease;
+}
+.saved-card-link {
+  color: inherit;
+  text-decoration: none;
 }
 .saved-card:hover {
   transform: translateY(-2px);
@@ -2892,6 +3066,26 @@ a {
 .saved-card-copy > span {
   color: var(--muted);
   font-size: 12px;
+}
+.saved-remove-button {
+  justify-self: start;
+  margin: 0 14px 14px;
+  padding: 6px 9px;
+  border: 1px solid #d9dfd5;
+  border-radius: 4px;
+  background: #fff;
+  color: #596158;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.saved-remove-button:hover:not(:disabled) {
+  background: #f3f6f1;
+  color: var(--green-dark);
+}
+.saved-remove-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 .saved-empty {
   display: grid;

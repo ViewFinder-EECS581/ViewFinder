@@ -52,6 +52,10 @@
 
 In Supabase Authentication settings, allow the app’s callback URL (for local development, `http://localhost:3000/auth/callback`) in the redirect URL list. Account creation uses email/password; when email confirmation is enabled, users must confirm their email before signing in. The public map combines the sample Lawrence viewpoints with records saved in `public.viewpoints`.
 
+## Personal place lists and visit tracking
+
+Signed-in users can mark any place as visited, save places for later, and create private titled lists such as trips or places to revisit. A place can appear in more than one custom list; removing it from a custom list does not remove its Saved bookmark. Removing a place from Saved also removes its custom-list memberships. Visit status and saved lists are private to the owning account through Supabase row-level security. Apply the migration `20261213200000_add_place_visits_and_saved_collections.sql` after `20261212200000_add_saved_viewpoints.sql`.
+
 The `viewpoints` Storage bucket is public for photo viewing. Its insert policy limits authenticated uploads to each user’s own user-ID folder. The `viewpoints` table permits public reads and authenticated inserts for the signed-in owner. RLS remains the access-control boundary; do not expose a Supabase secret key in client code or commit `.env.local`.
 
 ## Seed sample viewpoints
