@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { makeJpeg, makePng } from "./exif-fixtures";
+import { makeJpeg, makeWebp } from "./exif-fixtures";
 import { processImage } from "./process-image";
 import { stripImageMetadata } from "./strip-metadata";
 import { MAX_PHOTO_BYTES } from "./upload-service";
@@ -8,13 +8,16 @@ import { verifyStoredMedia } from "./verify-stored-media";
 
 const id = "00000000-0000-4000-8000-000000000000";
 
-function fakeStorage(files: Record<string, { bytes: Uint8Array; type: string }>) {
+function fakeStorage(
+  files: Record<string, { bytes: Uint8Array; type: string }>,
+  missingStatus = 400,
+) {
   return {
     async download(path: string) {
       const file = files[path];
       return file
         ? { data: new Blob([file.bytes as BlobPart], { type: file.type }), error: null }
-        : { data: null, error: new Error("Object not found") };
+        : { data: null, error: { status: missingStatus } };
     },
   };
 }
@@ -24,20 +27,18 @@ async function verify(path: string, bytes: Uint8Array, type: string) {
 }
 
 describe("verifyStoredMedia", () => {
-  const withExif = makeJpeg({ latitude: 38.9, longitude: -95.2 });
-
-  it("rejects a JPEG that still carries EXIF metadata", async () => {
-    expect(await verify(`u/${id}.jpg`, withExif, "image/jpeg")).toBe(false);
+  it("rejects a WebP that still carries EXIF metadata and accepts it stripped", async () => {
+    const withExif = makeWebp();
+    const stripped = await stripImageMetadata(withExif, "image/webp");
+    expect(await verify(`u/${id}-full.webp`, withExif, "image/webp")).toBe(false);
+    expect(await verify(`u/${id}-full.webp`, stripped, "image/webp")).toBe(true);
   });
 
-  it("accepts the same JPEG once stripped", async () => {
+  it("rejects JPEG and PNG, which /api/upload never stores", async () => {
+    const withExif = makeJpeg({ latitude: 38.9, longitude: -95.2 });
     const stripped = await stripImageMetadata(withExif, "image/jpeg");
-    expect(await verify(`u/${id}.jpg`, stripped, "image/jpeg")).toBe(true);
-  });
-
-  it("rejects a PNG with metadata and accepts one without", async () => {
-    expect(await verify(`u/${id}.png`, makePng({ withMetadata: true }), "image/png")).toBe(false);
-    expect(await verify(`u/${id}.png`, makePng({ withMetadata: false }), "image/png")).toBe(true);
+    expect(await verify(`u/${id}.jpg`, withExif, "image/jpeg")).toBe(false);
+    expect(await verify(`u/${id}.jpg`, stripped, "image/jpeg")).toBe(false);
   });
 
   it("accepts the derivatives produced by /api/upload", async () => {
@@ -57,13 +58,13 @@ describe("verifyStoredMedia", () => {
   });
 
   it("rejects oversized photos, mismatched types and non-media", async () => {
-    const stripped = await stripImageMetadata(withExif, "image/jpeg");
+    const stripped = await stripImageMetadata(makeWebp(), "image/webp");
     const oversized = new Uint8Array(MAX_PHOTO_BYTES + 1);
     oversized.set(stripped);
-    expect(await verify(`u/${id}.jpg`, oversized, "image/jpeg")).toBe(false);
-    expect(await verify(`u/${id}.png`, stripped, "image/jpeg")).toBe(false);
-    expect(await verify(`u/${id}.jpg`, stripped, "text/html")).toBe(false);
-    expect(await verify(`u/${id}.jpg`, new TextEncoder().encode("<html>"), "image/jpeg")).toBe(
+    expect(await verify(`u/${id}-full.webp`, oversized, "image/webp")).toBe(false);
+    expect(await verify(`u/${id}-full.webp`, stripped, "text/html")).toBe(false);
+    expect(await verify(`u/${id}.mp4`, stripped, "image/webp")).toBe(false);
+    expect(await verify(`u/${id}-full.webp`, new TextEncoder().encode("<html>"), "image/webp")).toBe(
       false,
     );
   });
@@ -74,7 +75,14 @@ describe("verifyStoredMedia", () => {
     expect(await verify(`u/${id}.webm`, mp4, "video/mp4")).toBe(false);
   });
 
-  it("throws when the object cannot be downloaded", async () => {
-    await expect(verifyStoredMedia(fakeStorage({}), [`u/${id}.jpg`])).rejects.toThrow();
+  it("treats a missing object as invalid", async () => {
+    expect(await verifyStoredMedia(fakeStorage({}, 400), [`u/${id}-thumb.webp`])).toBe(false);
+    expect(await verifyStoredMedia(fakeStorage({}, 404), [`u/${id}-thumb.webp`])).toBe(false);
+  });
+
+  it("throws on other download errors", async () => {
+    await expect(
+      verifyStoredMedia(fakeStorage({}, 500), [`u/${id}-full.webp`]),
+    ).rejects.toBeDefined();
   });
 });
