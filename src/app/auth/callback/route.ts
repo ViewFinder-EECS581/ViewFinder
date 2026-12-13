@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { LOGIN_PATH } from "@/lib/routes";
 
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
 
   const errorDestination = isRecovery
     ? "/reset-password?error=invalid"
-    : "/?authError=confirmation";
+    : `${LOGIN_PATH}?authError=confirmation`;
 
   if (!code) {
     return NextResponse.redirect(
@@ -31,5 +32,5 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL("/map", origin));
+  return NextResponse.redirect(new URL("/", origin));
 }

@@ -1,58 +1,17 @@
-import type { SubmittedViewpoint } from "@/lib/viewpoint-store";
-
-export type PublicProfile = {
-  name: string;
-  slug: string;
-  viewpoints: SubmittedViewpoint[];
-  photoCount: number;
-  favoriteCount: number;
-};
-
-export function normalizeProfileSlug(rawSlug: string): string {
-  try {
-    return decodeURIComponent(rawSlug)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  } catch {
-    return rawSlug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  }
+export function isProfileId(slug: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 }
 
-export function getCreatorProfileSlug(name: string): string {
-  return normalizeProfileSlug(name);
-}
+export type ProfileInput = { display_name: string; avatar_url: string; bio: string };
 
-export function buildPublicProfiles(
-  viewpoints: SubmittedViewpoint[],
-): PublicProfile[] {
-  const profiles = new Map<string, PublicProfile>();
-
-  for (const viewpoint of viewpoints) {
-    const name = viewpoint.creator?.trim();
-    if (!name) continue;
-    const slug = getCreatorProfileSlug(name);
-    if (!slug) continue;
-
-    const profile = profiles.get(slug);
-    if (profile) {
-      profile.viewpoints.push(viewpoint);
-      profile.photoCount += 1;
-    } else {
-      profiles.set(slug, {
-        name,
-        slug,
-        viewpoints: [viewpoint],
-        photoCount: 1,
-        favoriteCount: 0,
-      });
-    }
+export function validateProfile({ display_name, avatar_url, bio }: ProfileInput) {
+  const errors: Partial<Record<keyof ProfileInput, string>> = {};
+  if (display_name.length < 1 || display_name.length > 100) {
+    errors.display_name = "Display name must be 1 to 100 characters.";
   }
-
-  return [...profiles.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (avatar_url && (!URL.canParse(avatar_url) || !avatar_url.startsWith("https://") || avatar_url.length > 500)) {
+    errors.avatar_url = "Avatar URL must be an https:// link of at most 500 characters.";
+  }
+  if (bio.length > 500) errors.bio = "Bio must be at most 500 characters.";
+  return errors;
 }
