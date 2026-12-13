@@ -20,6 +20,9 @@ export type Viewpoint = {
   categories?: string[];
   creator?: string;
   capturedAt?: string;
+  createdAt?: string;
+  averageRating?: number;
+  reviewCount?: number;
   tags?: string[];
 };
 
