@@ -3417,3 +3417,122 @@ img.profile-page-avatar {
   margin: 12px 0 0;
   line-height: 1.5;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.filter-badge {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--green);
+  color: white;
+  font-size: 10px;
+}
+
+.filter-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #e3e8e0;
+  border-radius: 3px;
+  background: #f8faf6;
+  color: #586958;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.place-thumb {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+  font-size: 0;
+}
+
+.place-row-copy {
+  min-width: 0;
+}
+
+.place-excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-card .selected-content {
+  position: relative;
+  padding-right: 48px;
+}
+
+.selected-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #5e675e;
+  cursor: pointer;
+}
+
+.selected-details {
+  min-height: 36px;
+  text-decoration: none;
+}
+
+@media (max-width: 680px) {
+  .map-topbar.menu-open .topbar-actions {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: var(--shadow);
+  }
+
+  .map-topbar.menu-open .topbar-divider {
+    display: none;
+  }
+
+  .topbar-actions .quiet-button,
+  .topbar-actions .profile-chip,
+  .filter-options label,
+  .selected-close,
+  .selected-details,
+  .favorite-button,
+  .review-submit {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .review-comment,
+  .viewpoint-sort select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .review-card > p {
+    font-size: 16px;
+  }
+}

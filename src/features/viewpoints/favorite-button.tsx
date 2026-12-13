@@ -36,7 +36,7 @@ export function FavoriteButton({ viewpointId }: { viewpointId: string }) {
     return (
       <Link
         className="favorite-button"
-        href={`/?next=${encodeURIComponent(`/viewpoints/${viewpointId}`)}`}
+        href={`/login?next=${encodeURIComponent(`/viewpoints/${viewpointId}`)}`}
       >
         <Bookmark size={16} aria-hidden="true" /> Save place
       </Link>

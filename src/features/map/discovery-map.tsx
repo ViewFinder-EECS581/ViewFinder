@@ -37,12 +37,14 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { mockViewpoints, type Viewpoint } from "@/lib/mock-viewpoints";
+import type { Viewpoint } from "@/lib/mock-viewpoints";
 import {
   fetchSubmittedViewpoints,
-  getAllViewpoints,
   type SubmittedViewpoint,
 } from "@/lib/viewpoint-store";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineError } from "@/components/ui/inline-error";
+import { ViewpointThumbnail } from "@/features/viewpoints/viewpoint-thumbnail";
 import {
   BaseMap,
   SATELLITE_SOURCE_ID,
@@ -70,6 +72,7 @@ import {
 } from "@/features/map/onboarding";
 import { filterViewpointsByCategories } from "@/features/map/category-filter";
 import {
+  distanceInMiles,
   findNearby,
   formatMiles,
   RADIUS_DEFAULT_MILES,
@@ -83,8 +86,8 @@ import { buildViewpointGeoJson } from "@/features/map/clustering";
 import { sortViewpoints, type ViewpointSort } from "./sort-viewpoints";
 
 const initialMapView = {
-  longitude: mockViewpoints[0].longitude,
-  latitude: mockViewpoints[0].latitude,
+  longitude: -95.2359095,
+  latitude: 38.9497772,
   zoom: 14.4,
   pitch: 55,
   bearing: -18,
@@ -92,11 +95,17 @@ const initialMapView = {
 
 const emptySubscribe = () => () => {};
 
+function formatRating(viewpoint: Viewpoint) {
+  return viewpoint.reviewCount && viewpoint.averageRating !== undefined
+    ? `${viewpoint.averageRating.toFixed(1)} (${viewpoint.reviewCount})`
+    : "No ratings yet";
+}
+
 export function DiscoveryMap() {
   const mapRef = useRef<MapRef>(null);
   const router = useRouter();
   const auth = useAuthSession();
-  const [selected, setSelected] = useState<Viewpoint>(mockViewpoints[0]);
+  const [selected, setSelected] = useState<Viewpoint | null>(null);
   const [manualPin, setManualPin] = useState<Viewpoint | null>(null);
   const [manualPinEditing, setManualPinEditing] = useState(false);
   const [manualPinPhoto, setManualPinPhoto] = useState<File | null>(null);
@@ -112,14 +121,16 @@ export function DiscoveryMap() {
     [],
   );
   const [submittedViewpoints, setSubmittedViewpoints] = useState<
-    SubmittedViewpoint[]
-  >([]);
-  const [viewpointLoadError, setViewpointLoadError] = useState("");
+    SubmittedViewpoint[] | null
+  >(null);
+  const [viewpointLoadFailed, setViewpointLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [signOutError, setSignOutError] = useState("");
   const viewpoints = useMemo(
-    () => getAllViewpoints(submittedViewpoints),
+    () => submittedViewpoints ?? [],
     [submittedViewpoints],
   );
+  const [userPosition, setUserPosition] = useState<Coordinates | null>(null);
   const [nearMeOpen, setNearMeOpen] = useState(false);
   const [origin, setOrigin] = useState<Coordinates | null>(null);
   const [radius, setRadius] = useState(RADIUS_DEFAULT_MILES);
@@ -145,17 +156,27 @@ export function DiscoveryMap() {
         if (active) setSubmittedViewpoints(submitted);
       })
       .catch((error: unknown) => {
-        if (active) {
-          setViewpointLoadError(
-            error instanceof Error
-              ? error.message
-              : "Could not load shared viewpoints.",
-          );
-        }
+        console.error(error);
+        if (active) setViewpointLoadFailed(true);
       });
     return () => {
       active = false;
     };
+  }, [loadAttempt]);
+
+  useEffect(() => {
+    navigator.permissions
+      ?.query({ name: "geolocation" })
+      .then((status) => {
+        if (status.state !== "granted") return;
+        navigator.geolocation.getCurrentPosition(({ coords }) =>
+          setUserPosition({
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+          }),
+        );
+      })
+      .catch(() => {});
   }, []);
 
   const dismissOnboarding = useCallback(() => {
@@ -208,7 +229,7 @@ export function DiscoveryMap() {
     return categoryFilteredViewpoints.filter(
       (viewpoint) =>
         !query ||
-        `${viewpoint.name} ${viewpoint.area}`.toLowerCase().includes(query),
+        `${viewpoint.name} ${viewpoint.area} ${viewpoint.note}`.toLowerCase().includes(query),
     );
   }, [categoryFilteredViewpoints, search]);
   function toggleCategory(category: CategoryValue) {
@@ -231,9 +252,9 @@ export function DiscoveryMap() {
   const mapViewpoints = nearbyViewpoints ?? filteredViewpoints;
   // Never leave the card on a place that Near Me has excluded.
   const activeSelection: Viewpoint | undefined =
-    (manualPin?.id === selected.id ? manualPin : undefined) ??
-    visibleViewpoints.find((viewpoint) => viewpoint.id === selected.id) ??
-    visibleViewpoints[0];
+    (manualPin && manualPin.id === selected?.id ? manualPin : undefined) ??
+    visibleViewpoints.find((viewpoint) => viewpoint.id === selected?.id);
+  const distanceOrigin = origin ?? userPosition;
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -530,7 +551,7 @@ export function DiscoveryMap() {
           </section>
         </div>
       )}
-      <header className="map-topbar">
+      <header className={listOpen ? "map-topbar menu-open" : "map-topbar"}>
         <Link
           className="wordmark map-wordmark"
           href="/"
@@ -581,11 +602,13 @@ export function DiscoveryMap() {
             type="button"
           >
             <SlidersHorizontal aria-hidden="true" size={16} />
-            <span>
-              Filters
-              {selectedCategories.length > 0 &&
-                ` (${selectedCategories.length})`}
-            </span>
+            <span>Filters</span>
+            {selectedCategories.length > 0 && (
+              <span className="filter-badge">
+                {selectedCategories.length}
+                <span className="sr-only"> active</span>
+              </span>
+            )}
           </button>
           <span className="topbar-divider" />
           {auth.status === "signed-in" ? (
@@ -610,7 +633,7 @@ export function DiscoveryMap() {
             <Link
               aria-label="Sign in or create an account"
               className="profile-chip"
-              href="/"
+              href="/login"
             >
               <span className="profile-avatar">G</span>
               <span>Sign in</span>
@@ -635,6 +658,7 @@ export function DiscoveryMap() {
           longitude: initialMapView.longitude,
           latitude: initialMapView.latitude,
         }}
+        description="Keyboard users: use the places list to select a viewpoint pin."
         label="Interactive map of Lawrence, Kansas viewpoints"
         pitch={initialMapView.pitch}
         zoom={initialMapView.zoom}
@@ -782,14 +806,14 @@ export function DiscoveryMap() {
               <legend>{group.label}</legend>
               <div className="filter-options">
                 {group.categories.map((category) => (
-                  <button
-                    aria-pressed={selectedCategories.includes(category.value)}
-                    key={category.value}
-                    onClick={() => toggleCategory(category.value)}
-                    type="button"
-                  >
+                  <label key={category.value}>
+                    <input
+                      checked={selectedCategories.includes(category.value)}
+                      onChange={() => toggleCategory(category.value)}
+                      type="checkbox"
+                    />
                     {category.label}
-                  </button>
+                  </label>
                 ))}
               </div>
             </fieldset>
@@ -847,13 +871,9 @@ export function DiscoveryMap() {
             "A few favorite places, shared by locals."
           )}
         </p>
-        {(viewpointLoadError ||
-          signOutError ||
-          (auth.status === "error" ? auth.error : "")) && (
+        {(signOutError || (auth.status === "error" ? auth.error : "")) && (
           <p className="form-error map-data-error" role="alert">
-            {viewpointLoadError ||
-              signOutError ||
-              (auth.status === "error" ? auth.error : "")}
+            {signOutError || (auth.status === "error" ? auth.error : "")}
           </p>
         )}
 
@@ -871,7 +891,29 @@ export function DiscoveryMap() {
             {visibleViewpoints.length}{" "}
             {visibleViewpoints.length === 1 ? "place" : "places"} shown
           </p>
-          {visibleViewpoints.length === 0 ? (
+          {viewpointLoadFailed ? (
+            <InlineError
+              message="Could not load viewpoints"
+              onRetry={() => {
+                setViewpointLoadFailed(false);
+                setLoadAttempt((attempt) => attempt + 1);
+              }}
+              retryLabel="Retry"
+            />
+          ) : !submittedViewpoints ? (
+            <p>Loading viewpoints…</p>
+          ) : viewpoints.length === 0 ? (
+            <EmptyState
+              action={
+                <Link className="favorite-button" href="/upload">
+                  Upload a viewpoint
+                </Link>
+              }
+              description="Be the first to share a place worth slowing down for."
+              icon={MapPin}
+              title="No viewpoints yet"
+            />
+          ) : visibleViewpoints.length === 0 ? (
             <div className="empty-search">
               <Search size={18} />
               <p>
@@ -880,7 +922,7 @@ export function DiscoveryMap() {
                     ? `No matching places within ${radius} miles.`
                     : `No places within ${radius} miles.`
                   : selectedCategories.length > 0
-                    ? "No places match all of your filters."
+                    ? "No viewpoints match the selected categories."
                     : "No places match that search."}
               </p>
               {search.trim() && (
@@ -900,7 +942,7 @@ export function DiscoveryMap() {
               )}
             </div>
           ) : (
-            visibleViewpoints.map((viewpoint, index) => (
+            visibleViewpoints.map((viewpoint) => (
               <button
                 aria-pressed={activeSelection?.id === viewpoint.id}
                 className={
@@ -912,9 +954,11 @@ export function DiscoveryMap() {
                 onClick={() => selectViewpoint(viewpoint)}
                 type="button"
               >
-                <span className="place-index">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+                <ViewpointThumbnail
+                  alt={viewpoint.name}
+                  className="place-thumb"
+                  src={viewpoint.image}
+                />
                 <span className="place-row-copy">
                   <strong>{viewpoint.name}</strong>
                   <span>
@@ -922,6 +966,8 @@ export function DiscoveryMap() {
                     {viewpoint.distanceMiles !== undefined &&
                       ` · ${formatMiles(viewpoint.distanceMiles)}`}
                   </span>
+                  <span className="place-excerpt">{viewpoint.note}</span>
+                  <span>{formatRating(viewpoint)}</span>
                 </span>
                 <ArrowUpRight
                   aria-hidden="true"
@@ -1046,6 +1092,14 @@ export function DiscoveryMap() {
             </form>
           ) : (
             <div className="selected-content">
+              <button
+                aria-label="Close"
+                className="selected-close"
+                onClick={() => setSelected(null)}
+                type="button"
+              >
+                <X aria-hidden="true" size={16} />
+              </button>
               <div className="selected-copy">
                 <h2>{activeSelection.name}</h2>
                 <p>
@@ -1054,6 +1108,15 @@ export function DiscoveryMap() {
                     activeSelection.longitude,
                   )}
                 </p>
+                {manualPin?.id !== activeSelection.id && (
+                  <p>
+                    {distanceOrigin
+                      ? `${formatMiles(distanceInMiles(distanceOrigin, activeSelection))} away`
+                      : "Distance unavailable"}
+                    {" · "}
+                    {formatRating(activeSelection)}
+                  </p>
+                )}
                 {manualPin?.id === activeSelection.id &&
                 manualPin.categories?.length ? (
                   <ul
@@ -1085,7 +1148,7 @@ export function DiscoveryMap() {
                     onClick={() => {
                       setManualPin(null);
                       setManualPinEditing(false);
-                      setSelected(visibleViewpoints[0] ?? mockViewpoints[0]);
+                      setSelected(null);
                     }}
                     title="Remove pin"
                     type="button"
@@ -1096,12 +1159,10 @@ export function DiscoveryMap() {
               ) : (
                 <>
                   <Link
-                    aria-label={`Open ${activeSelection.name} detail`}
-                    className="round-arrow"
+                    className="primary-button selected-details"
                     href={`/viewpoints/${activeSelection.id}`}
-                    title="Open viewpoint detail"
                   >
-                    <ArrowUpRight size={18} />
+                    View details
                   </Link>
                   <a
                     aria-label={`Get directions to ${activeSelection.name}`}

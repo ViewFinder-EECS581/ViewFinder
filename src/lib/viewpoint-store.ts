@@ -132,7 +132,18 @@ export async function fetchSubmittedViewpoints(
     throw new Error("Supabase returned no viewpoint data.");
   }
 
-  return (await attachCategories(data as ViewpointRow[])).map(fromRow);
+  const rows = await attachCategories(data as ViewpointRow[]);
+  const { data: ratings, error: ratingsError } = await createSupabaseBrowserClient()
+    .from("viewpoint_rating_summary")
+    .select("viewpoint_id,average_rating,review_count")
+    .in("viewpoint_id", rows.map(({ id }) => id));
+  if (ratingsError) throw new Error(`Could not load ratings: ${ratingsError.message}`);
+  const byId = new Map((ratings ?? []).map((rating) => [rating.viewpoint_id, rating]));
+  return rows.map((row) => ({
+    ...fromRow(row),
+    averageRating: byId.get(row.id)?.average_rating,
+    reviewCount: byId.get(row.id)?.review_count ?? 0,
+  }));
 }
 
 export async function fetchSubmittedViewpoint(
@@ -152,21 +163,6 @@ export async function fetchSubmittedViewpoint(
 
   const [row] = await attachCategories([data as ViewpointRow]);
   return fromRow(await attachImages(row));
-}
-
-export function getAllViewpoints(
-  submitted: SubmittedViewpoint[] = [],
-): (Viewpoint | SubmittedViewpoint)[] {
-  const mocksWithoutSubmittedCopies = mockViewpoints.filter(
-    (mock) =>
-      !submitted.some(
-        (viewpoint) =>
-          viewpoint.name === mock.name &&
-          viewpoint.latitude === mock.latitude &&
-          viewpoint.longitude === mock.longitude,
-      ),
-  );
-  return [...mocksWithoutSubmittedCopies, ...submitted];
 }
 
 export function getMockViewpoint(id: string): Viewpoint | undefined {
