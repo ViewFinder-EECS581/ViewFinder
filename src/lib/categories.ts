@@ -7,6 +7,7 @@ export const categoryGroups = [
       { value: "lake", label: "Lake" },
       { value: "waterfall", label: "Waterfall" },
       { value: "wetland", label: "Wetland" },
+      { value: "pond", label: "Pond" },
     ],
   },
   {
@@ -17,8 +18,10 @@ export const categoryGroups = [
       { value: "hill", label: "Hill" },
       { value: "forest", label: "Forest" },
       { value: "prairie", label: "Prairie" },
-      { value: "cliff", label: "Cliff or overlook" },
+      { value: "cliff", label: "Cliff" },
       { value: "canyon", label: "Canyon" },
+      { value: "valley", label: "Valley" },
+      { value: "overlook", label: "Overlook" },
     ],
   },
   {
@@ -26,9 +29,11 @@ export const categoryGroups = [
     label: "Lighting & astronomy",
     categories: [
       { value: "sunrise", label: "Sunrise & dawn" },
-      { value: "sunset", label: "Sunset & golden hour" },
+      { value: "sunset", label: "Sunset" },
+      { value: "golden-hour", label: "Golden hour" },
       { value: "moonrise", label: "Moonrise & moonset" },
       { value: "dark-sky", label: "Dark-sky viewing" },
+      { value: "stargazing", label: "Stargazing" },
       { value: "seasonal-events", label: "Seasonal astronomy" },
       { value: "city-lights", label: "City lights" },
     ],

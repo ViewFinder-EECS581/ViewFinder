@@ -17,7 +17,8 @@ const meteorShowerKeywords = [
 
 const descriptionKeywords: Record<LightingAstronomyCategory, string[]> = {
   sunrise: ["sunrise", "sun rise", "dawn", "morning light"],
-  sunset: ["sunset", "sun set", "golden hour", "dusk"],
+  sunset: ["sunset", "sun set", "dusk"],
+  "golden-hour": ["golden hour"],
   moonrise: ["moonrise", "moon rise", "moonset", "moon set", "moonlight"],
   "dark-sky": [
     "dark sky",
@@ -28,6 +29,7 @@ const descriptionKeywords: Record<LightingAstronomyCategory, string[]> = {
     "night sky",
     "stars",
   ],
+  stargazing: ["stargaz"],
   "seasonal-events": [
     "solstice",
     "equinox",
