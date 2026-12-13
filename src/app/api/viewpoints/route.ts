@@ -5,7 +5,6 @@ import { isCategoryValue } from "@/lib/categories";
 import {
   getMediaPaths,
   getThumbnailPath,
-  isValidMediaPath,
 } from "@/features/upload/media-paths";
 import { parseMediaReferences } from "@/features/upload/upload-service";
 import {
@@ -215,7 +214,6 @@ export async function POST(request: Request) {
     );
   }
   const [{ mediaPath, photoName }] = media;
-  const mediaPaths = media.map((item) => item.mediaPath);
 
   const capturedAt =
     typeof body.capturedAt === "string" &&
@@ -245,55 +243,58 @@ export async function POST(request: Request) {
       : null;
 
   const mediaPaths = media.flatMap(({ mediaPath }) =>
-  getMediaPaths(mediaPath),
-);
-
-const bucket = getStorageBucket();
-const storage = supabase.storage.from(bucket);
-
-try {
-  const results = await Promise.all(
-    mediaPaths.map((path) => storage.exists(path)),
+    getMediaPaths(mediaPath),
   );
 
-  if (results.some((result) => result.error || !result.data)) {
-    const hasOptimizedPhoto = media.some(({ mediaPath }) =>
-      Boolean(getThumbnailPath(mediaPath)),
+  const bucket = getStorageBucket();
+  const storage = supabase.storage.from(bucket);
+
+  try {
+    const results = await Promise.all(
+      mediaPaths.map((path) => storage.exists(path)),
     );
 
+    if (results.some((result) => result.error || !result.data)) {
+      const hasOptimizedPhoto = media.some(({ mediaPath }) =>
+        Boolean(getThumbnailPath(mediaPath)),
+      );
+
+      return Response.json(
+        {
+          error: hasOptimizedPhoto
+            ? "The uploaded photo is incomplete. Please upload it again."
+            : "The uploaded media could not be verified. Please upload it again.",
+        },
+        { status: 422 },
+      );
+    }
+  } catch {
+    console.error("Could not verify viewpoint media.");
     return Response.json(
-      {
-        error: hasOptimizedPhoto
-          ? "The uploaded photo is incomplete. Please upload it again."
-          : "The uploaded media could not be verified. Please upload it again.",
-      },
-      { status: 422 },
+      { error: "Could not verify the uploaded media. Please try again." },
+      { status: 503 },
     );
   }
-} catch {
-  console.error("Could not verify viewpoint media.");
-  return Response.json(
-    { error: "Could not verify the uploaded media. Please try again." },
-    { status: 503 },
-  );
-}
 
-let duplicate;
-try {
-  duplicate = await findExistingViewpoint(supabase, validation.value);
-} catch (lookupError) {
-  console.error("Could not check for a duplicate viewpoint:", lookupError);
-  await storage.remove(mediaPaths);
-  return Response.json(
-    { error: "The viewpoint could not be saved. Try again." },
-    { status: 503 },
-  );
-}
+  let duplicate;
+  try {
+    duplicate = await findExistingViewpoint(supabase, validation.value);
+  } catch (lookupError) {
+    console.error("Could not check for a duplicate viewpoint:", lookupError);
+    await storage.remove(mediaPaths);
+    return Response.json(
+      { error: "The viewpoint could not be saved. Try again." },
+      { status: 503 },
+    );
+  }
 
-if (duplicate) {
-  await storage.remove(mediaPaths);
-  return Response.json({ error: DUPLICATE_MESSAGE, duplicate }, { status: 409 });
-}
+  if (duplicate) {
+    await storage.remove(mediaPaths);
+    return Response.json(
+      { error: DUPLICATE_MESSAGE, duplicate },
+      { status: 409 },
+    );
+  }
 
   const { data, error } = await supabase
     .from("viewpoints")
