@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "seed:viewpoints": "node --env-file=.env.local scripts/seed-viewpoints.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,js,mjs,ts}\" \"scripts/**/*.{js,mjs,ts}\" \"docs/**/*.md\" README.md"
   },
   "dependencies": {
