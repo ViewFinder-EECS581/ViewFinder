@@ -32,6 +32,23 @@ import { MediaGallery } from "@/features/viewpoints/media-gallery";
 import { FavoriteButton } from "@/features/viewpoints/favorite-button";
 import { ShareButton } from "@/features/viewpoints/share-button";
 import { ReviewSection } from "@/features/viewpoints/review-section";
+import { OwnerTools } from "@/features/manage/owner-tools";
+import { ReportForm } from "@/features/manage/report-form";
+import { useAuthSession } from "@/lib/auth-session";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type ImageRow = { id: string; image_url: string; user_id: string | null; position: number };
+
+async function deletePhoto(viewpointId: string, imageId: string) {
+  if (!window.confirm("Delete this photo? This can't be undone.")) return;
+  const response = await fetch(`/api/viewpoints/${encodeURIComponent(viewpointId)}/photos`, {
+    method: "DELETE",
+    body: JSON.stringify({ imageId }),
+  }).catch(() => null);
+  if (response?.ok) return window.location.reload();
+  const result = (await response?.json().catch(() => null)) as { error?: string } | null;
+  window.alert(result?.error ?? "The photo could not be removed. Try again.");
+}
 
 function DetailHeader() {
   return (
@@ -140,6 +157,30 @@ export function ViewpointDetail({ id }: { id: string }) {
     !mockViewpoint && (!lookupMatchesId || lookup.status === "loading");
   const loadError =
     lookupMatchesId && lookup.status === "error" ? lookup.error : "";
+  const submitted = viewpoint && "userId" in viewpoint ? (viewpoint as SubmittedViewpoint) : undefined;
+  const ownerId = submitted?.userId;
+  const auth = useAuthSession();
+  const [extras, setExtras] = useState<{ id: string; profileName?: string; images: ImageRow[] }>({
+    id: "",
+    images: [],
+  });
+
+  useEffect(() => {
+    if (!ownerId) return;
+    let active = true;
+    const supabase = createSupabaseBrowserClient();
+    Promise.all([
+      supabase.from("profiles").select("display_name").eq("id", ownerId).maybeSingle(),
+      supabase.from("viewpoint_images").select("id,image_url,user_id,position").eq("viewpoint_id", normalizedId),
+    ]).then(([profile, images]) => {
+      if (active) {
+        setExtras({ id: normalizedId, profileName: profile.data?.display_name, images: images.data ?? [] });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId, normalizedId]);
 
   if (loading) return <DetailLoading />;
 
@@ -166,15 +207,27 @@ export function ViewpointDetail({ id }: { id: string }) {
     ? `Video of ${viewpoint.name}, a viewpoint in ${viewpoint.area}`
     : getPhotoAltText(viewpoint);
   const images = getViewpointImages(viewpoint);
-  const galleryItems = images.map((image, index) => ({
-    src: getDetailImageUrl(image),
-    thumbnail: image,
-    alt:
-      images.length > 1
-        ? `${mediaAlt} (${index + 1} of ${images.length})`
-        : mediaAlt,
-    isVideo: isVideoMediaUrl(image),
-  }));
+  const userId = auth.user?.id;
+  const ownExtras = extras.id === viewpoint.id ? extras : undefined;
+  const galleryItems = images.map((image, index) => {
+    const row = ownExtras?.images.find(
+      (candidate) =>
+        candidate.image_url === image &&
+        candidate.position > 0 &&
+        userId &&
+        (candidate.user_id === userId || ownerId === userId),
+    );
+    return {
+      src: getDetailImageUrl(image),
+      thumbnail: image,
+      alt:
+        images.length > 1
+          ? `${mediaAlt} (${index + 1} of ${images.length})`
+          : mediaAlt,
+      isVideo: isVideoMediaUrl(image),
+      onDelete: row && (() => void deletePhoto(viewpoint.id, row.id)),
+    };
+  });
   const categoryLabels = categoriesForValues(viewpoint.categories ?? []).map(
     ({ label }) => label,
   );
@@ -195,7 +248,14 @@ export function ViewpointDetail({ id }: { id: string }) {
           <p className="detail-creator">
             <UserRound size={15} aria-hidden="true" />
             <span>
-              Shared by <strong>{creator}</strong>
+              Shared by{" "}
+              <strong>
+                {ownExtras?.profileName ? (
+                  <Link href={`/profiles/${ownerId}`}>{ownExtras.profileName}</Link>
+                ) : (
+                  creator
+                )}
+              </strong>
             </span>
           </p>
           {capturedAt && (
@@ -250,6 +310,12 @@ export function ViewpointDetail({ id }: { id: string }) {
             viewpointId={viewpoint.id}
             viewpointName={viewpoint.name}
           />
+          {submitted &&
+            (userId === ownerId ? (
+              <OwnerTools viewpoint={submitted} />
+            ) : (
+              <ReportForm viewpointId={viewpoint.id} />
+            ))}
         </div>
       </article>
       <ReviewSection viewpointId={viewpoint.id} />

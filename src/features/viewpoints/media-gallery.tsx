@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, Expand, MapPin, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Expand, MapPin, Trash2, X } from "lucide-react";
 import styles from "./media-gallery.module.css";
 
 export type GalleryItem = {
@@ -16,6 +16,7 @@ export type GalleryItem = {
   isVideo: boolean;
   /** Smaller rendition for the thumbnail strip; defaults to src. */
   thumbnail?: string;
+  onDelete?: () => void;
 };
 
 type MediaGalleryProps = {
@@ -201,6 +202,11 @@ export function MediaGallery({ items, label, index, onIndexChange }: MediaGaller
             type="button"
           >
             <Expand size={18} aria-hidden="true" />
+          </button>
+        )}
+        {item.onDelete && (
+          <button aria-label="Delete this photo" className="manage-photo-delete" onClick={item.onDelete} type="button">
+            <Trash2 size={18} aria-hidden="true" />
           </button>
         )}
       </div>

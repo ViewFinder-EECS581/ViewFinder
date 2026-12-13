@@ -3385,3 +3385,9 @@ a {
   border-radius: 0.5rem;
   padding: 0.45rem;
 }
+
+.manage-panel { display: grid; gap: 12px; margin-top: 18px; }
+.manage-panel summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.manage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.manage-danger { min-height: 36px; padding: 0 13px; border: 1px solid #a34d3f; border-radius: 4px; background: #fff; color: #a34d3f; cursor: pointer; font: inherit; font-size: 12px; font-weight: 650; }
+.manage-photo-delete { position: absolute; z-index: 1; top: 12px; left: 12px; display: grid; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 50%; background: rgb(255 255 255 / 90%); color: #a34d3f; cursor: pointer; }

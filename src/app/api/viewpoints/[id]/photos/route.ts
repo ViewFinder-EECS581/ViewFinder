@@ -70,3 +70,40 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   return Response.json({ added: photos.length }, { status: 201 });
 }
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return Response.json({ error: "Sign in before removing photos." }, { status: 401 });
+
+  const body = (await request.json().catch(() => null)) as { imageId?: unknown } | null;
+  if (typeof body?.imageId !== "string") {
+    return Response.json({ error: "Choose a photo to remove." }, { status: 400 });
+  }
+  const { data: image } = await supabase
+    .from("viewpoint_images")
+    .select("media_path, position")
+    .eq("id", body.imageId)
+    .eq("viewpoint_id", id)
+    .maybeSingle();
+  if (!image) return Response.json({ error: "That photo no longer exists." }, { status: 404 });
+  if (image.position === 0) {
+    return Response.json({ error: "The cover photo can't be removed." }, { status: 400 });
+  }
+
+  const { data: deleted, error } = await supabase
+    .from("viewpoint_images")
+    .delete()
+    .eq("id", body.imageId)
+    .select("id");
+  if (error) return Response.json({ error: "The photo could not be removed. Try again." }, { status: 503 });
+  if (!deleted?.length) return Response.json({ error: "You can't remove this photo." }, { status: 403 });
+
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "viewpoints";
+  const { error: storageError } = await supabase.storage.from(bucket).remove(getMediaPaths(image.media_path));
+  if (storageError) console.error("Could not remove photo media:", storageError.message);
+  return new Response(null, { status: 204 });
+}
