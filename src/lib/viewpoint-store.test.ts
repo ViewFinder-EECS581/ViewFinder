@@ -82,6 +82,7 @@ describe("viewpoint database mapping", () => {
       image: "https://example.test/seeded-photo.jpg",
     });
     expect(viewpoints).toHaveLength(mockViewpoints.length);
+  });
   it("keeps the cover first when only added photos have rows", () => {
     const viewpoint = mapViewpointRow(
       {
