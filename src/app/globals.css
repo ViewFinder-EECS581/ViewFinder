@@ -3550,3 +3550,64 @@ img.profile-page-avatar {
     font-size: 16px;
   }
 }
+
+@media (min-width: 681px) {
+  .maplibregl-map .maplibregl-ctrl-top-right {
+    top: 72px;
+    right: 13px;
+  }
+
+  .map-tools {
+    top: 162px;
+  }
+}
+
+.selected-thumb {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.filter-popover > p {
+  padding-right: 40px;
+}
+
+.filter-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .viewpoint-sort,
+  .viewpoint-sort small,
+  .filter-group legend,
+  .viewpoint-category-list li,
+  .review-sign-in,
+  .review-muted,
+  .upload-hint,
+  .saved-intro,
+  .saved-empty p,
+  .manage-panel p {
+    font-size: 16px;
+  }
+
+  .detail-creator a,
+  .review-sign-in a,
+  .manage-panel a,
+  .maplibregl-ctrl-attrib-button {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+}

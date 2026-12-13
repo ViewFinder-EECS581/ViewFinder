@@ -807,7 +807,20 @@ export function DiscoveryMap() {
       </BaseMap>
 
       {filtersOpen && (
-        <div className="filter-popover">
+        <div
+          className="filter-popover"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setFiltersOpen(false);
+          }}
+        >
+          <button
+            aria-label="Close filters"
+            className="filter-close"
+            onClick={() => setFiltersOpen(false)}
+            type="button"
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
           <p>Places must match every filter you select.</p>
           {categoryGroups.map((group) => (
             <fieldset className="filter-group" key={group.value}>
@@ -1108,8 +1121,21 @@ export function DiscoveryMap() {
               >
                 <X aria-hidden="true" size={16} />
               </button>
+              {activeSelection.image && (
+                <ViewpointThumbnail
+                  alt={activeSelection.name}
+                  className="selected-thumb"
+                  src={activeSelection.image}
+                />
+              )}
               <div className="selected-copy">
                 <h2>{activeSelection.name}</h2>
+                {manualPin?.id !== activeSelection.id && (
+                  <>
+                    <p>{activeSelection.area.split(" · ")[0]}</p>
+                    <p className="place-excerpt">{activeSelection.note}</p>
+                  </>
+                )}
                 <p>
                   {formatCoordinates(
                     activeSelection.latitude,

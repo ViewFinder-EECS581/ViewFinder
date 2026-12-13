@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "seed:viewpoints": "node --env-file=.env.local scripts/seed-viewpoints.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,js,mjs,ts}\" \"scripts/**/*.{js,mjs,ts}\" \"docs/**/*.md\" README.md"
   },
@@ -30,6 +31,7 @@
     "sharp": "0.35.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.2",
