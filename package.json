@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "seed:viewpoints": "node --env-file=.env.local scripts/seed-viewpoints.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,js,mjs,ts}\" \"scripts/**/*.{js,mjs,ts}\" \"docs/**/*.md\" README.md"
   },
   "dependencies": {
@@ -25,9 +27,11 @@
     "next": "^16.4.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-map-gl": "^8.1.3"
+    "react-map-gl": "^8.1.3",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.2",
