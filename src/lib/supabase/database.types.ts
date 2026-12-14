@@ -1,3 +1,15 @@
+/*
+ * Program: EECS 581 Project - ViewFinder
+ * File: src/lib/supabase/database.types.ts
+ * Description: Generated TypeScript types describing the Supabase database schema, including the viewpoints table row, insert and update shapes.
+ * Inputs: None.
+ * Outputs: Exports the Json type and the Database type used to type Supabase clients. Generated file, no line comments.
+ * Author: Aiman Boullaouz
+ * Collaborators: Lily Tran, Heidi Schieb, Audrey Facer
+ * Other sources: Claude Code (AI assistant)
+ * Creation date: 2026-11-22
+ */
+
 export type Json =
   | string
   | number
