@@ -399,7 +399,7 @@ export function SavedViews() {
     // Saved tab: drop the place from the saved ids so its card disappears at once
     } else if (activeList === "saved") {
       setSavedIds((current) => current.filter((id) => id !== placeId));
-      // Local state also drops the place's list memberships, though only the saved row was deleted
+      // Also drop its list memberships locally, matching the database cascade delete
       setMemberships((current) =>
         current.filter(({ viewpoint_id }) => viewpoint_id !== placeId),
       );
